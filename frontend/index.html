@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SENTINEL-CL — AI Malware Intelligence Platform</title>
+    <meta name="description"
+        content="SENTINEL-CL is an AI-powered malware intelligence platform using continual learning with GAN-based generative replay to classify 20 malware families without catastrophic forgetting.">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body>
+
+    <!-- ═══ SIDEBAR ═══ -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-mark">
+                <div class="logo-icon">S</div>
+                <div>
+                    <div class="logo-text">SENTINEL-CL</div>
+                    <div class="logo-sub">AI MALWARE PLATFORM</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="sidebar-section-label">Main</div>
+            <div class="nav-item active" onclick="nav('home')">
+                <div class="nav-icon">🏠</div> Overview
+            </div>
+            <div class="nav-item" onclick="nav('scanner')">
+                <div class="nav-icon">🔬</div> File Scanner
+                <span class="nav-badge new">New</span>
+            </div>
+            <div class="nav-item" onclick="nav('dashboard')">
+                <div class="nav-icon">📊</div> Dashboard
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="sidebar-section-label">Research</div>
+            <div class="nav-item" onclick="nav('continual')">
+                <div class="nav-icon">🔄</div> Continual Learning
+            </div>
+            <div class="nav-item" onclick="nav('replay')">
+                <div class="nav-icon">⚡</div> Replay Lab
+            </div>
+            <div class="nav-item" onclick="nav('research')">
+                <div class="nav-icon">📄</div> Research
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="sidebar-section-label">Explore</div>
+            <div class="nav-item" onclick="nav('explorer')">
+                <div class="nav-icon">🦠</div> Malware Explorer
+            </div>
+            <div class="nav-item" onclick="nav('intel')">
+                <div class="nav-icon">🌐</div> Threat Intel
+            </div>
+            <div class="nav-item" onclick="nav('api')">
+                <div class="nav-icon">🔌</div> API Docs
+            </div>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="status-online">
+                <div class="dot-pulse"></div> System Online
+            </div>
+            <div class="version-tag">v2.0.0 · GAN Replay</div>
+        </div>
+    </aside>
+
+    <!-- ═══ MAIN ═══ -->
+    <div class="main">
+
+        <!-- TOPBAR -->
+        <div class="topbar" id="topbar">
+            <div>
+                <div class="topbar-title" id="topbar-title">Overview</div>
+                <div class="topbar-sub" id="topbar-sub">AI Malware Intelligence Platform</div>
+            </div>
+            <div class="topbar-actions">
+                <button class="topbar-btn ghost" onclick="nav('scanner')">🔬 Scan File</button>
+                <button class="topbar-btn primary" onclick="toggleChat()">💬 AI Assistant</button>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             PAGE: HOME
+             ═══════════════════════════════ -->
+        <div class="page active" id="page-home">
+            <div style="padding:24px;">
+                <!-- Hero -->
+                <div
+                    style="background:linear-gradient(135deg,#0F1629 0%,#0D2137 100%);border-radius:16px;padding:36px 32px;margin-bottom:24px;position:relative;overflow:hidden;">
+                    <div
+                        style="position:absolute;top:0;right:0;width:300px;height:100%;opacity:.06;background:radial-gradient(circle at 70% 50%,#0EA5E9 0%,transparent 70%);">
+                    </div>
+                    <div style="position:relative;">
+                        <div
+                            style="font-size:.7rem;font-weight:600;letter-spacing:.2em;color:#38BDF8;text-transform:uppercase;margin-bottom:12px;">
+                            Continual Malware Learning · GAN Replay · XAI</div>
+                        <h1
+                            style="font-size:2rem;font-weight:800;color:#fff;letter-spacing:-.03em;line-height:1.15;margin-bottom:12px;">
+                            AI-Powered Malware<br>Intelligence Platform</h1>
+                        <p
+                            style="font-size:.88rem;color:rgba(255,255,255,.55);max-width:480px;line-height:1.8;margin-bottom:24px;">
+                            Classify malware across 20 families using continual learning with GAN-based generative
+                            replay — solving catastrophic forgetting without storing raw training data.</p>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <button class="btn btn-primary" onclick="nav('scanner')">🔬 Scan a File</button>
+                            <button class="btn"
+                                style="background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.15);"
+                                onclick="nav('continual')">View Research →</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPIs -->
+                <div class="kpi-grid">
+                    <div class="kpi-card c1">
+                        <div class="kpi-icon" style="background:var(--accent-bg);color:var(--accent);">🎯</div>
+                        <div class="kpi-val">30.9%</div>
+                        <div class="kpi-label">Best Accuracy (Per-Class Logits)</div>
+                        <div class="kpi-change up">↑ +16% over baseline</div>
+                    </div>
+                    <div class="kpi-card c2">
+                        <div class="kpi-icon" style="background:var(--green-bg);color:var(--green);">🦠</div>
+                        <div class="kpi-val">20</div>
+                        <div class="kpi-label">Malware Families Learned</div>
+                        <div class="kpi-change up">↑ 4,000 training samples</div>
+                    </div>
+                    <div class="kpi-card c3">
+                        <div class="kpi-icon" style="background:var(--red-bg);color:var(--red);">⚡</div>
+                        <div class="kpi-val">11</div>
+                        <div class="kpi-label">Incremental Tasks</div>
+                        <div class="kpi-change down">↓ 14.9% without replay</div>
+                    </div>
+                    <div class="kpi-card c4">
+                        <div class="kpi-icon" style="background:var(--purple-bg);color:var(--purple);">🧬</div>
+                        <div class="kpi-val">GAN</div>
+                        <div class="kpi-label">Generative Replay Strategy</div>
+                        <div class="kpi-change up">↑ No raw data stored</div>
+                    </div>
+                </div>
+
+                <!-- Architecture cards -->
+                <div class="grid-2" style="margin-bottom:24px;">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <div class="card-title">System Architecture</div>
+                                <div class="card-sub">Continual learning pipeline</div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="arch-viz" style="flex-direction:column;align-items:flex-start;gap:0;">
+                                <div style="display:flex;align-items:center;gap:0;overflow-x:auto;padding-bottom:4px;">
+                                    <div class="arch-node input">
+                                        <div class="arch-node-label">Input</div>
+                                        <div class="arch-node-val">6</div>
+                                    </div>
+                                    <div class="arch-arrow">→</div>
+                                    <div class="arch-node hidden">
+                                        <div class="arch-node-label">Dense</div>
+                                        <div class="arch-node-val">16</div>
+                                    </div>
+                                    <div class="arch-arrow">→</div>
+                                    <div class="arch-node hidden">
+                                        <div class="arch-node-label">Dense</div>
+                                        <div class="arch-node-val">8</div>
+                                    </div>
+                                    <div class="arch-arrow">→</div>
+                                    <div class="arch-node output">
+                                        <div class="arch-node-label">Output</div>
+                                        <div class="arch-node-val">N</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                                <div style="background:var(--bg);border-radius:8px;padding:10px 12px;">
+                                    <div style="font-size:.65rem;color:var(--text3);margin-bottom:2px;">Activation</div>
+                                    <div style="font-size:.8rem;font-weight:600;color:var(--text);">ReLU</div>
+                                </div>
+                                <div style="background:var(--bg);border-radius:8px;padding:10px 12px;">
+                                    <div style="font-size:.65rem;color:var(--text3);margin-bottom:2px;">Optimizer</div>
+                                    <div style="font-size:.8rem;font-weight:600;color:var(--text);">Adam (lr=0.001)
+                                    </div>
+                                </div>
+                                <div style="background:var(--bg);border-radius:8px;padding:10px 12px;">
+                                    <div style="font-size:.65rem;color:var(--text3);margin-bottom:2px;">Loss</div>
+                                    <div style="font-size:.8rem;font-weight:600;color:var(--text);">Cross-Entropy</div>
+                                </div>
+                                <div style="background:var(--bg);border-radius:8px;padding:10px 12px;">
+                                    <div style="font-size:.65rem;color:var(--text3);margin-bottom:2px;">Batch Size</div>
+                                    <div style="font-size:.8rem;font-weight:600;color:var(--text);">32</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <div class="card-title">Method Results</div>
+                                <div class="card-sub">Final accuracy comparison</div>
+                            </div>
+                        </div>
+                        <div class="card-body" style="padding:0;">
+                            <table class="tbl">
+                                <thead>
+                                    <tr>
+                                        <th>Method</th>
+                                        <th>Accuracy</th>
+                                        <th>vs Baseline</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>No Replay</td>
+                                        <td><span class="badge red">14.9%</span></td>
+                                        <td class="bold">—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>GAN Unfiltered</td>
+                                        <td><span class="badge amber">24.9%</span></td>
+                                        <td class="bold" style="color:var(--green)">+10.0%</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Per-Batch Logits</td>
+                                        <td><span class="badge blue">27.9%</span></td>
+                                        <td class="bold" style="color:var(--green)">+13.0%</td>
+                                    </tr>
+                                    <tr>
+                                        <td><b>Per-Class Logits</b></td>
+                                        <td><span class="badge green">30.9%</span></td>
+                                        <td class="bold" style="color:var(--green)">+16.0% ★</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick actions -->
+                <div
+                    style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:20px;">
+                    <div style="font-size:.82rem;font-weight:700;color:var(--text);margin-bottom:14px;">Quick Actions
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+                        <button onclick="nav('scanner')"
+                            style="padding:14px;border:1px solid var(--border2);border-radius:10px;background:var(--bg);cursor:pointer;text-align:center;transition:all .15s;"
+                            onmouseover="this.style.borderColor='#0EA5E9';this.style.background='#EFF8FF'"
+                            onmouseout="this.style.borderColor='var(--border2)';this.style.background='var(--bg)'">
+                            <div style="font-size:1.4rem;margin-bottom:6px;">🔬</div>
+                            <div style="font-size:.78rem;font-weight:600;color:var(--text);">Scan File</div>
+                        </button>
+                        <button onclick="nav('continual')"
+                            style="padding:14px;border:1px solid var(--border2);border-radius:10px;background:var(--bg);cursor:pointer;text-align:center;transition:all .15s;"
+                            onmouseover="this.style.borderColor='#0EA5E9';this.style.background='#EFF8FF'"
+                            onmouseout="this.style.borderColor='var(--border2)';this.style.background='var(--bg)'">
+                            <div style="font-size:1.4rem;margin-bottom:6px;">🔄</div>
+                            <div style="font-size:.78rem;font-weight:600;color:var(--text);">CL Visualizer</div>
+                        </button>
+                        <button onclick="nav('replay')"
+                            style="padding:14px;border:1px solid var(--border2);border-radius:10px;background:var(--bg);cursor:pointer;text-align:center;transition:all .15s;"
+                            onmouseover="this.style.borderColor='#0EA5E9';this.style.background='#EFF8FF'"
+                            onmouseout="this.style.borderColor='var(--border2)';this.style.background='var(--bg)'">
+                            <div style="font-size:1.4rem;margin-bottom:6px;">⚡</div>
+                            <div style="font-size:.78rem;font-weight:600;color:var(--text);">Replay Lab</div>
+                        </button>
+                        <button onclick="nav('explorer')"
+                            style="padding:14px;border:1px solid var(--border2);border-radius:10px;background:var(--bg);cursor:pointer;text-align:center;transition:all .15s;"
+                            onmouseover="this.style.borderColor='#0EA5E9';this.style.background='#EFF8FF'"
+                            onmouseout="this.style.borderColor='var(--border2)';this.style.background='var(--bg)'">
+                            <div style="font-size:1.4rem;margin-bottom:6px;">🦠</div>
+                            <div style="font-size:.78rem;font-weight:600;color:var(--text);">Malware Explorer</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             PAGE: SCANNER
+             ═══════════════════════════════ -->
+        <div class="page" id="page-scanner">
+            <div style="padding:24px;max-width:900px;">
+                <div class="page-header">
+                    <h1>File Scanner</h1>
+                    <p>Upload a file for full malware intelligence analysis — SHA256 fingerprint, XAI explanation,
+                        behavior simulation, and family similarity.</p>
+                </div>
+
+                <div class="card" style="margin-bottom:16px;">
+                    <div class="card-body">
+                        <!-- Upload -->
+                        <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-inp').click()">
+                            <input type="file" id="file-inp">
+                            <div class="upload-arrow">⬆</div>
+                            <div class="upload-title" id="upload-title">Drop file here or click to browse</div>
+                            <div class="upload-sub">Any file type · Features auto-extracted from metadata</div>
+                            <div class="upload-exts">
+                                <span class="ext-tag">.exe</span><span class="ext-tag">.dll</span>
+                                <span class="ext-tag">.pdf</span><span class="ext-tag">.js</span>
+                                <span class="ext-tag">.py</span><span class="ext-tag">.bat</span>
+                            </div>
+                        </div>
+
+                        <!-- Attack Presets -->
+                        <div style="margin-top:16px;">
+                            <div
+                                style="font-size:.72rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">
+                                Quick Presets (Demo)</div>
+                            <div class="preset-row">
+                                <button class="preset-btn" onclick="loadPreset('packed')">🔴 Packed Malware</button>
+                                <button class="preset-btn" onclick="loadPreset('ransomware')">🟠 Ransomware
+                                    Profile</button>
+                                <button class="preset-btn" onclick="loadPreset('trojan')">🟡 Trojan Profile</button>
+                                <button class="preset-btn" onclick="loadPreset('clean')">🟢 Clean Executable</button>
+                                <button class="preset-btn" onclick="loadPreset('script')">🔵 Suspicious Script</button>
+                            </div>
+                        </div>
+
+                        <!-- Features -->
+                        <div style="margin-top:4px;">
+                            <div
+                                style="font-size:.72rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">
+                                PE Features</div>
+                            <div class="features-grid">
+                                <div class="field">
+                                    <div class="field-label">File Size <span class="field-hint">(bytes)</span></div>
+                                    <input id="f0" type="number" placeholder="e.g. 45056" min="0">
+                                </div>
+                                <div class="field">
+                                    <div class="field-label">Entropy <span class="field-hint">(0.0–8.0)</span></div>
+                                    <input id="f1" type="number" placeholder="e.g. 6.4" step="0.01" min="0" max="8">
+                                </div>
+                                <div class="field">
+                                    <div class="field-label">Imports Count</div><input id="f2" type="number"
+                                        placeholder="e.g. 32" min="0">
+                                </div>
+                                <div class="field">
+                                    <div class="field-label">Sections Count</div><input id="f3" type="number"
+                                        placeholder="e.g. 5" min="0">
+                                </div>
+                                <div class="field">
+                                    <div class="field-label">API Calls</div><input id="f4" type="number"
+                                        placeholder="e.g. 120" min="0">
+                                </div>
+                                <div class="field">
+                                    <div class="field-label">Strings Count</div><input id="f5" type="number"
+                                        placeholder="e.g. 85" min="0">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="controls-bar">
+                        <div class="field" style="margin-bottom:0;flex:1;min-width:200px;">
+                            <select id="strategy"
+                                style="padding:9px 12px;border:1px solid var(--border2);border-radius:8px;background:var(--white);color:var(--text2);font-family:'Plus Jakarta Sans',sans-serif;font-size:.82rem;outline:none;cursor:pointer;">
+                                <option value="perclass">Strategy: Per-Class Mean Logits (Best)</option>
+                                <option value="perbatch">Strategy: Per-Batch Mean Logits</option>
+                                <option value="unfiltered">Strategy: GAN Replay — Unfiltered</option>
+                                <option value="noreplay">Strategy: No Replay (Baseline)</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary" id="scan-btn" onclick="runScan()">🔬 Analyse File</button>
+                        <button class="btn btn-outline" onclick="resetScan()">Reset</button>
+                        <button class="btn btn-outline" onclick="nav('compare')" style="display:none"
+                            id="compare-nav-btn">⚖ Compare Strategies</button>
+                    </div>
+                </div>
+
+                <!-- Scan Log -->
+                <div class="scan-panel" id="scan-panel">
+                    <div class="scan-header">
+                        <div class="scan-spinner"></div>
+                        <div class="scan-title" id="scan-status-text">INITIALIZING…</div>
+                    </div>
+                    <div class="scan-body">
+                        <div class="scan-progress-bar">
+                            <div class="scan-progress-fill" id="scan-prog"></div>
+                        </div>
+                        <div class="log-lines" id="scan-log"></div>
+                    </div>
+                </div>
+
+                <!-- Result -->
+                <div class="result-panel" id="result-panel">
+                    <!-- Verdict bar -->
+                    <div class="result-verdict-bar">
+                        <div class="verdict-left">
+                            <div class="verdict-dot"></div>
+                            <div class="verdict-text" id="r-verdict"></div>
+                        </div>
+                        <div class="verdict-right">
+                            <span id="r-badge" class="badge"></span>
+                            <button class="btn btn-outline" style="font-size:.72rem;padding:5px 12px;"
+                                onclick="document.getElementById('compare-nav-btn').style.display='flex';nav('compare')">⚖
+                                Compare</button>
+                        </div>
+                    </div>
+
+                    <!-- Risk Gauge + Fingerprint -->
+                    <div class="gauge-wrap">
+                        <svg class="gauge-svg" width="80" height="80" viewBox="0 0 80 80">
+                            <circle cx="40" cy="40" r="32" fill="none" stroke="#E8ECF4" stroke-width="8" />
+                            <circle id="gauge-circle" cx="40" cy="40" r="32" fill="none" stroke="#10B981"
+                                stroke-width="8" stroke-dasharray="201" stroke-dashoffset="201" stroke-linecap="round"
+                                transform="rotate(-90 40 40)"
+                                style="transition:stroke-dashoffset 1s ease,stroke .5s;" />
+                            <text id="gauge-text" x="40" y="44" text-anchor="middle" font-size="13" font-weight="800"
+                                font-family="JetBrains Mono" fill="#0F1629">0</text>
+                        </svg>
+                        <div class="gauge-info">
+                            <div class="gauge-label">RISK SCORE</div>
+                            <div class="gauge-score" id="gauge-score-val">0</div>
+                            <div class="gauge-desc" id="gauge-desc">Calculating…</div>
+                        </div>
+                        <div style="margin-left:auto;text-align:right;">
+                            <div style="font-size:.65rem;color:var(--text3);margin-bottom:4px;">SHA256 HASH</div>
+                            <div id="sha-val"
+                                style="font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--text2);max-width:200px;word-break:break-all;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Meta -->
+                    <div class="result-meta" id="r-meta"></div>
+
+                    <!-- Fingerprint -->
+                    <div class="fingerprint-row" id="r-fingerprint"></div>
+
+                    <!-- XAI Feature importance -->
+                    <div class="xai-section">
+                        <div class="xai-title">🧠 Explainable AI — Feature Importance</div>
+                        <div id="xai-bars"></div>
+                        <div id="xai-explanation"
+                            style="margin-top:10px;font-size:.78rem;color:var(--text2);line-height:1.7;background:var(--bg);border-radius:8px;padding:10px 12px;">
+                        </div>
+                    </div>
+
+                    <!-- Radar chart -->
+                    <div class="radar-section">
+                        <div style="font-size:.8rem;font-weight:700;color:var(--text);margin-bottom:12px;">📡 Feature
+                            Radar — File vs Malware Average</div>
+                        <div style="height:220px;"><canvas id="radar-chart"></canvas></div>
+                    </div>
+
+                    <!-- Behavior tree -->
+                    <div class="behavior-section">
+                        <div style="font-size:.8rem;font-weight:700;color:var(--text);margin-bottom:10px;">🌳 Behavior
+                            Simulation</div>
+                        <div class="btree" id="behavior-tree"></div>
+                    </div>
+
+                    <!-- Similarity -->
+                    <div class="similarity-section">
+                        <div style="font-size:.8rem;font-weight:700;color:var(--text);margin-bottom:12px;">🧬 Closest
+                            Malware Families</div>
+                        <div id="similarity-list"></div>
+                    </div>
+
+                    <!-- Summary -->
+                    <div class="summary-section">
+                        <div style="font-size:.8rem;font-weight:700;color:var(--text);margin-bottom:10px;">📋 Analyst
+                            Summary</div>
+                        <div class="summary-text" id="r-summary"></div>
+                        <div class="summary-actions">
+                            <button class="btn btn-primary" onclick="resetScan()">🔬 New Scan</button>
+                            <button class="btn btn-outline" onclick="nav('explorer')">🦠 View Malware Explorer</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             PAGE: DASHBOARD
+             ═══════════════════════════════ -->
+        <div class="page" id="page-dashboard">
+            <div style="padding:24px;">
+                <div class="page-header">
+                    <h1>Results Dashboard</h1>
+                    <p>Classification accuracy across all 11 incremental tasks.</p>
+                </div>
+                <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);">
+                    <div class="kpi-card c2">
+                        <div class="kpi-val">30.9%</div>
+                        <div class="kpi-label">Best Accuracy</div>
+                        <div class="kpi-change up">↑ Per-Class Logits</div>
+                    </div>
+                    <div class="kpi-card c3">
+                        <div class="kpi-val">14.9%</div>
+                        <div class="kpi-label">Baseline</div>
+                        <div class="kpi-change down">↓ No Replay</div>
+                    </div>
+                    <div class="kpi-card c1">
+                        <div class="kpi-val">+16%</div>
+                        <div class="kpi-label">Improvement</div>
+                        <div class="kpi-change up">↑ Over baseline</div>
+                    </div>
+                    <div class="kpi-card c4">
+                        <div class="kpi-val">4,000</div>
+                        <div class="kpi-label">Training Samples</div>
+                        <div class="kpi-change up">↑ 20 classes</div>
+                    </div>
+                </div>
+                <div class="card" style="margin-bottom:20px;">
+                    <div class="card-header">
+                        <div class="card-title">Accuracy per Task — All Methods</div>
+                    </div>
+                    <div class="card-body">
+                        <div style="height:260px;"><canvas id="accuracy-chart"></canvas></div>
+                    </div>
+                </div>
+                <div class="grid-2" style="margin-bottom:20px;">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Method Comparison</div>
+                        </div>
+                        <div class="card-body" style="padding:0;">
+                            <table class="tbl">
+                                <thead>
+                                    <tr>
+                                        <th>Method</th>
+                                        <th>Accuracy</th>
+                                        <th>Δ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>No Replay (Baseline)</td>
+                                        <td><b style="color:var(--red)">14.9%</b></td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>GAN Replay (Unfiltered)</td>
+                                        <td><b style="color:var(--amber)">24.9%</b></td>
+                                        <td style="color:var(--green)">+10.0%</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Per-Batch Mean Logits</td>
+                                        <td><b style="color:var(--accent)">27.9%</b></td>
+                                        <td style="color:var(--green)">+13.0%</td>
+                                    </tr>
+                                    <tr>
+                                        <td><b>Per-Class Mean Logits ★</b></td>
+                                        <td><b style="color:var(--green)">30.9%</b></td>
+                                        <td style="color:var(--green)">+16.0%</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Task Breakdown</div>
+                        </div>
+                        <div class="card-body">
+                            <div class="task-track" id="dash-task-track"></div>
+                            <div id="dash-task-detail" style="margin-top:12px;"></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Scan History -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">📂 Recent Scan History</div>
+                    </div>
+                    <div class="card-body" style="padding:0;">
+                        <table class="tbl">
+                            <thead>
+                                <tr>
+                                    <th>Filename</th>
+                                    <th>Verdict</th>
+                                    <th>Risk Score</th>
+                                    <th>Confidence</th>
+                                    <th>SHA256</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scan-history-tbody">
+                                <tr>
+                                    <td colspan="6" style="text-align:center;color:var(--text3);padding:20px;">Loading
+                                        scan history…</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             PAGE: CONTINUAL LEARNING
+             ═══════════════════════════════ -->
+        <div class="page" id="page-continual">
+            <div style="padding:24px;">
+                <div class="page-header">
+                    <h1>Continual Learning Visualizer</h1>
+                    <p>See how the model evolves task by task and visualize catastrophic forgetting.</p>
+                </div>
+                <div class="card" style="margin-bottom:20px;">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Task Timeline</div>
+                            <div class="card-sub">Click a task to see details</div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="task-track" id="cl-task-track"></div>
+                        <div id="cl-task-detail" class="task-detail-card" style="display:none;"></div>
+                    </div>
+                </div>
+                <div class="card" style="margin-bottom:20px;">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Catastrophic Forgetting Demo</div>
+                            <div class="card-sub">Toggle replay to see the difference</div>
+                        </div>
+                        <div class="toggle-row" style="margin-bottom:0;">
+                            <div class="toggle-label" style="font-size:.78rem;" id="replay-toggle-label">GAN Replay: ON
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="replay-toggle" checked onchange="updateForgettingChart()">
+                                <div class="toggle-track"></div>
+                                <div class="toggle-knob"></div>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="forgetting-desc"
+                            style="font-size:.78rem;color:var(--text2);margin-bottom:14px;padding:10px 14px;border-radius:8px;background:var(--green-bg);border:1px solid #A7F3D0;">
+                            ✅ <b>GAN Replay active.</b> Accuracy is well maintained across all tasks as synthetic replay
+                            samples preserve knowledge of old classes.
+                        </div>
+                        <div style="height:240px;"><canvas id="forgetting-chart"></canvas></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Malware Families — Learning Order</div>
+                    </div>
+                    <div class="card-body">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;"
+                            id="cl-families-grid"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             PAGE: REPLAY LAB
+             ═══════════════════════════════ -->
+        <div class="page" id="page-replay">
+            <div style="padding:24px;">
+                <div class="page-header">
+                    <h1>Replay Strategy Lab</h1>
+                    <p>Experiment with GAN replay settings and compare all 4 strategies.</p>
+                </div>
+                <div class="card" style="margin-bottom:20px;">
+                    <div class="card-header">
+                        <div class="card-title">GAN Replay Simulator</div>
+                        <div class="card-sub">Adjust replay samples and observe accuracy impact</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="slider-wrap">
+                            <div class="slider-label">Replay Samples per Class <span class="slider-val"
+                                    id="slider-val">100</span></div>
+                            <input type="range" id="replay-slider" min="0" max="200" value="100"
+                                oninput="updateGANChart(this.value)">
+                            <div
+                                style="display:flex;justify-content:space-between;font-size:.65rem;color:var(--text3);margin-top:4px;">
+                                <span>0 (No
+                                    Replay)</span><span>50</span><span>100</span><span>150</span><span>200</span>
+                            </div>
+                        </div>
+                        <div id="gan-desc"
+                            style="font-size:.78rem;color:var(--text2);margin-bottom:14px;padding:10px 14px;border-radius:8px;background:var(--accent-bg);border:1px solid rgba(14,165,233,.2);">
+                            At <b>100 samples</b>: Good knowledge retention. Per-Class Mean Logits achieves ~30.9%
+                            accuracy.
+                        </div>
+                        <div style="height:220px;"><canvas id="gan-chart"></canvas></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Strategy Comparison Lab</div>
+                            <div class="card-sub">Classify a sample and compare all 4 methods side by side</div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div
+                            style="font-size:.72rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">
+                            Quick Presets</div>
+                        <div class="preset-row">
+                            <button class="preset-btn" onclick="loadComparePreset('packed')">🔴 Packed Malware</button>
+                            <button class="preset-btn" onclick="loadComparePreset('clean')">🟢 Clean Executable</button>
+                            <button class="preset-btn" onclick="loadComparePreset('suspicious')">🟡 Suspicious
+                                File</button>
+                        </div>
+                        <div class="features-grid" id="compare-features">
+                            <div class="field">
+                                <div class="field-label">File Size</div><input id="cf0" type="number"
+                                    placeholder="45056">
+                            </div>
+                            <div class="field">
+                                <div class="field-label">Entropy</div><input id="cf1" type="number" placeholder="6.4"
+                                    step="0.01">
+                            </div>
+                            <div class="field">
+                                <div class="field-label">Imports</div><input id="cf2" type="number" placeholder="32">
+                            </div>
+                            <div class="field">
+                                <div class="field-label">Sections</div><input id="cf3" type="number" placeholder="5">
+                            </div>
+                            <div class="field">
+                                <div class="field-label">API Calls</div><input id="cf4" type="number" placeholder="120">
+                            </div>
+                            <div class="field">
+                                <div class="field-label">Strings</div><input id="cf5" type="number" placeholder="85">
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" onclick="runComparison()">⚖ Compare All Strategies</button>
+                        <div class="compare-grid" id="compare-grid" style="display:none;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             PAGE: MALWARE EXPLORER
+             ═══════════════════════════════ -->
+        <div class="page" id="page-explorer">
+            <div style="padding:24px;">
+                <div class="page-header">
+                    <h1>Malware Family Explorer</h1>
+                    <p>Browse all 20 malware families with descriptions, behaviors, and real-world examples.</p>
+                </div>
+                <div class="explorer-filter" id="explorer-filter"></div>
+                <div class="explorer-grid" id="explorer-grid"></div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             PAGE: THREAT INTEL
+             ═══════════════════════════════ -->
+        <div class="page" id="page-intel">
+            <div style="padding:24px;">
+                <div class="page-header">
+                    <h1>Threat Intelligence</h1>
+                    <p>Security analytics and detection statistics.</p>
+                </div>
+                <div class="kpi-grid">
+                    <div class="kpi-card c3">
+                        <div class="kpi-val">778</div>
+                        <div class="kpi-label">Threat Activities</div>
+                        <div class="kpi-change up">↑ +2.1% this week</div>
+                    </div>
+                    <div class="kpi-card c2">
+                        <div class="kpi-val">219</div>
+                        <div class="kpi-label">Infected Systems</div>
+                        <div class="kpi-change down">↓ -5% from last month</div>
+                    </div>
+                    <div class="kpi-card c1">
+                        <div class="kpi-val">9k</div>
+                        <div class="kpi-label">Cloud Activity</div>
+                        <div class="kpi-change up">↑ Email scan volume</div>
+                    </div>
+                    <div class="kpi-card c4">
+                        <div class="kpi-val">6.8</div>
+                        <div class="kpi-label">Avg Malware Entropy</div>
+                        <div class="kpi-change down">↓ High obfuscation</div>
+                    </div>
+                </div>
+                <div class="grid-2" style="margin-bottom:20px;">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Top Detected Malware Types</div>
+                        </div>
+                        <div class="card-body" id="intel-types"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Suspicious File Extensions</div>
+                        </div>
+                        <div class="card-body" id="intel-exts"></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Malware Detection Trend</div>
+                    </div>
+                    <div class="card-body">
+                        <div style="height:220px;"><canvas id="intel-chart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             PAGE: RESEARCH
+             ═══════════════════════════════ -->
+        <div class="page" id="page-research">
+            <div style="padding:24px;max-width:800px;">
+                <div class="page-header">
+                    <h1>Research Summary</h1>
+                    <p>Continual Malware Learning using GAN-based Generative Replay</p>
+                </div>
+                <div class="research-section">
+                    <h2>🔍 Problem Statement</h2>
+                    <p>Traditional malware classifiers assume all classes are available at training time. When
+                        sequentially updated with new malware families, models suffer <b>catastrophic forgetting</b> —
+                        accuracy on old classes drops from ~78% to just 14.9% after 11 tasks.</p>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                        <span class="badge red">14.9% without replay</span>
+                        <span class="badge amber">Catastrophic forgetting</span>
+                        <span class="badge blue">11 incremental tasks</span>
+                    </div>
+                </div>
+                <div class="research-section">
+                    <h2>🧬 Proposed Method</h2>
+                    <p>A GAN generates synthetic feature vectors of past malware classes at the end of each task. These
+                        synthetic samples are replayed alongside new training data, preventing forgetting without
+                        storing raw samples.</p>
+                    <p><b>Logit-based selection</b> filters generated samples by L1 distance to class-representative
+                        logit prototypes — ensuring only high-quality replay samples are used.</p>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                        <span class="badge green">No raw data stored</span>
+                        <span class="badge blue">Per-Class Mean Logits</span>
+                        <span class="badge purple">GAN Generator</span>
+                    </div>
+                </div>
+                <div class="research-section">
+                    <h2>🏗 Architecture</h2>
+                    <div class="arch-viz">
+                        <div class="arch-node input">
+                            <div class="arch-node-label">Input</div>
+                            <div class="arch-node-val">6</div>
+                        </div>
+                        <div class="arch-arrow">→</div>
+                        <div class="arch-node hidden">
+                            <div class="arch-node-label">Dense+ReLU</div>
+                            <div class="arch-node-val">16</div>
+                        </div>
+                        <div class="arch-arrow">→</div>
+                        <div class="arch-node hidden">
+                            <div class="arch-node-label">Dense+ReLU</div>
+                            <div class="arch-node-val">8</div>
+                        </div>
+                        <div class="arch-arrow">→</div>
+                        <div class="arch-node output">
+                            <div class="arch-node-label">Output</div>
+                            <div class="arch-node-val">N Classes</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="research-section">
+                    <h2>📊 Key Results</h2>
+                    <table class="tbl" style="margin-top:8px;">
+                        <thead>
+                            <tr>
+                                <th>Method</th>
+                                <th>Final Accuracy</th>
+                                <th>Improvement</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>No Replay</td>
+                                <td><b style="color:var(--red)">14.9%</b></td>
+                                <td>Baseline</td>
+                            </tr>
+                            <tr>
+                                <td>GAN Replay (Unfiltered)</td>
+                                <td><b style="color:var(--amber)">24.9%</b></td>
+                                <td style="color:var(--green)">+10.0%</td>
+                            </tr>
+                            <tr>
+                                <td>Per-Batch Mean Logits</td>
+                                <td><b style="color:var(--accent)">27.9%</b></td>
+                                <td style="color:var(--green)">+13.0%</td>
+                            </tr>
+                            <tr>
+                                <td><b>Per-Class Mean Logits ★</b></td>
+                                <td><b style="color:var(--green)">30.9%</b></td>
+                                <td style="color:var(--green)">+16.0%</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="research-section">
+                    <h2>🔭 Future Work</h2>
+                    <p>Real-world datasets (EMBER, BODMAS), advanced generative models (CVAE, diffusion),
+                        online/streaming learning without explicit task boundaries, adversarial robustness, and
+                        scalability to 1000+ malware families.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             PAGE: API DOCS
+             ═══════════════════════════════ -->
+        <div class="page" id="page-api">
+            <div style="padding:24px;max-width:800px;">
+                <div class="page-header">
+                    <h1>API Documentation</h1>
+                    <p>Integrate SENTINEL-CL malware detection into your pipeline.</p>
+                </div>
+                <div class="card" style="margin-bottom:16px;">
+                    <div class="card-header">
+                        <div class="card-title">POST /api/scan</div><span class="badge green">Available</span>
+                    </div>
+                    <div class="card-body">
+                        <p style="font-size:.8rem;color:var(--text2);margin-bottom:14px;">Classify a file as malware or
+                            clean. Returns prediction, confidence, risk level, threat family, and explainability data.
+                        </p>
+                        <div style="background:#0F1629;border-radius:10px;padding:16px;margin-bottom:14px;">
+                            <div style="font-size:.65rem;color:var(--text3);margin-bottom:8px;letter-spacing:.1em;">
+                                REQUEST</div>
+                            <pre
+                                style="font-family:'JetBrains Mono',monospace;font-size:.72rem;color:#94A3B8;line-height:1.8;">curl -X POST http://localhost:8000/api/scan \
+  -H "Content-Type: application/json" \
+  -d '{"filename":"sample.exe","entropy":7.2,"api_calls":284,"imports_count":52,"sections_count":7,"file_size":45056,"strings_count":85,"strategy":"perclass"}'</pre>
+                        </div>
+                        <div style="background:#0F1629;border-radius:10px;padding:16px;">
+                            <div style="font-size:.65rem;color:var(--text3);margin-bottom:8px;letter-spacing:.1em;">
+                                RESPONSE</div>
+                            <pre
+                                style="font-family:'JetBrains Mono',monospace;font-size:.72rem;color:#94A3B8;line-height:1.8;">{
+  "verdict": "Malware Detected",
+  "confidence": 94,
+  "risk_level": "Critical",
+  "risk_score": 87,
+  "threat_family": "Trojan / RAT",
+  "sha256": "d4e5f6...",
+  "explanation": "High entropy and API calls indicate packing",
+  "strategy": "perclass",
+  "model_accuracy": 30.9
+}</pre>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" style="margin-bottom:16px;">
+                    <div class="card-header">
+                        <div class="card-title">GET /api/scans</div><span class="badge blue">Read-only</span>
+                    </div>
+                    <div class="card-body">
+                        <p style="font-size:.8rem;color:var(--text2);margin-bottom:14px;">Returns history of all
+                            previous scans stored in the database.</p>
+                        <div style="background:#0F1629;border-radius:10px;padding:16px;">
+                            <pre
+                                style="font-family:'JetBrains Mono',monospace;font-size:.72rem;color:#94A3B8;line-height:1.8;">GET http://localhost:8000/api/scans
+
+// Response: array of scan records
+[{ "id": 1, "filename": "malware.exe", "verdict": "Malware Detected", ... }]</pre>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" style="margin-bottom:16px;">
+                    <div class="card-header">
+                        <div class="card-title">POST /api/chat</div><span class="badge blue">Available</span>
+                    </div>
+                    <div class="card-body">
+                        <p style="font-size:.8rem;color:var(--text2);margin-bottom:14px;">Send a message to the AI
+                            security assistant.</p>
+                        <div style="background:#0F1629;border-radius:10px;padding:16px;">
+                            <pre
+                                style="font-family:'JetBrains Mono',monospace;font-size:.72rem;color:#94A3B8;line-height:1.8;">POST /api/chat
+{"message": "What is ransomware?"}
+// Response: {"response": "Ransomware is..."}</pre>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">GET /api/families</div><span class="badge blue">Read-only</span>
+                    </div>
+                    <div class="card-body">
+                        <p style="font-size:.8rem;color:var(--text2);margin-bottom:14px;">Returns all 20 malware
+                            families with descriptions and behavioral indicators.</p>
+                        <div style="background:#0F1629;border-radius:10px;padding:16px;">
+                            <pre
+                                style="font-family:'JetBrains Mono',monospace;font-size:.72rem;color:#94A3B8;line-height:1.8;">GET /api/families
+
+// Response
+{ "families": [ { "id": 1, "name": "Ransomware-A", "cat": "Ransomware", ... } ] }</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ AI ASSISTANT ═══ -->
+        <button class="chat-fab" onclick="toggleChat()" title="AI Security Assistant">💬</button>
+        <div class="chat-window" id="chat-window">
+            <div class="chat-head">
+                <div>
+                    <div class="chat-head-title">AI Security Assistant</div>
+                    <div class="chat-head-sub">Powered by SENTINEL-CL · Online</div>
+                </div>
+                <button class="chat-close" onclick="toggleChat()">✕</button>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <div class="chat-msg bot">Hi! I'm your AI security analyst. Ask me about malware types, your scan
+                    results, or how continual learning works. 🔬</div>
+            </div>
+            <div class="chat-suggestions" id="chat-suggestions">
+                <span class="chat-suggest" onclick="sendSuggestion(this)">What is ransomware?</span>
+                <span class="chat-suggest" onclick="sendSuggestion(this)">Why is entropy important?</span>
+                <span class="chat-suggest" onclick="sendSuggestion(this)">What is catastrophic forgetting?</span>
+            </div>
+            <div class="chat-input-row">
+                <input class="chat-input" id="chat-input" placeholder="Ask a security question…"
+                    onkeydown="if(event.key==='Enter')sendChat()">
+                <button class="chat-send" onclick="sendChat()">→</button>
+            </div>
+        </div>
+
+    </div><!-- end .main -->
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+    <!-- Application JS modules (order matters) -->
+    <script src="/js/main.js"></script>
+    <script src="/js/charts.js"></script>
+    <script src="/js/scanner.js"></script>
+    <script src="/js/dashboard.js"></script>
+    <script src="/js/chat.js"></script>
+
+</body>
+
+</html>
