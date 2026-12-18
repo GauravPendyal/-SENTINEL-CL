@@ -1,282 +1,171 @@
-"""
-main.py — FastAPI application entry point for SENTINEL-CL.
-
-Routes
-------
-POST /api/scan          Classify a file from feature metadata
-GET  /api/scans         Return paginated scan history
-POST /api/chat          AI assistant
-GET  /api/families      List all 20 malware families
-GET  /health            Liveness probe
-GET  /*                 Serve frontend static files
-"""
+"""FastAPI application factory and lifespan manager for SENTINEL-CL."""
 
 from __future__ import annotations
 
-import os
+import json
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import List
 
-from fastapi import FastAPI, Depends, HTTPException, status
+from alembic import command
+from alembic.config import Config
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session
+from fastapi.staticfiles import StaticFiles
 
-from .database import engine, get_db, Base
-from . import models, schemas
-from .scanner import classify, FAMILIES
-from .chat import get_ai_response
-
-# ── Create DB tables on startup ───────────────────────────────────────────────
-# Ensure the database directory exists before creating the engine tables
-DB_DIR = Path(__file__).resolve().parent.parent / "database"
-DB_DIR.mkdir(parents=True, exist_ok=True)
-
-Base.metadata.create_all(bind=engine)
-
-# ── FastAPI app ───────────────────────────────────────────────────────────────
-app = FastAPI(
-    title="SENTINEL-CL API",
-    description="AI Malware Intelligence Platform — continual learning with GAN-based replay",
-    version="2.0.0",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
+from .api import (
+    routes_auth,
+    routes_chat,
+    routes_continual,
+    routes_health,
+    routes_hunting,
+    routes_intel,
+    routes_ml,
+    routes_reports,
+    routes_sandbox,
+    routes_scans,
 )
+from .core.config import PROJECT_ROOT, get_settings
+from .core.database import Base, SessionLocal, engine
+from .core.exceptions import register_exception_handlers
+from .core.logging import configure_logging, get_logger
+from .intelligence.families import seed_malware_families
+from .ml.classifier import model_registry
+from .models import ModelVersion, User
+from .security.auth import UserRole, hash_password
+from .security.headers import SecurityHeadersMiddleware
+from .security.rate_limit import RateLimitMiddleware
 
-# ── CORS (allow any origin in dev; tighten in production) ────────────────────
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# ── Frontend static files ─────────────────────────────────────────────────────
-FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
-
-if FRONTEND_DIR.exists():
-    # Mount /css and /js sub-directories explicitly so relative hrefs work
-    app.mount("/css", StaticFiles(directory=str(FRONTEND_DIR / "css")), name="css")
-    app.mount("/js",  StaticFiles(directory=str(FRONTEND_DIR / "js")),  name="js")
+logger = get_logger("sentinel.main")
 
 
-# ════════════════════════════════════════════════════════════════════════════════
-#   API ROUTES
-# ════════════════════════════════════════════════════════════════════════════════
+def _run_migrations_or_init() -> None:
+    """Apply Alembic migrations safely; fall back to metadata sync for in-memory test DBs."""
+    settings = get_settings()
+    if settings.database_url.endswith(":memory:"):
+        Base.metadata.create_all(bind=engine)
+        return
+    alembic_ini = PROJECT_ROOT / "alembic.ini"
+    if alembic_ini.exists():
+        cfg = Config(str(alembic_ini))
+        cfg.set_main_option("sqlalchemy.url", settings.database_url)
+        command.upgrade(cfg, "head")
+    else:
+        Base.metadata.create_all(bind=engine)
 
-# ── Health ────────────────────────────────────────────────────────────────────
 
-@app.get("/health", tags=["system"])
-def health_check():
-    """Liveness probe."""
-    return {"status": "ok", "service": "SENTINEL-CL"}
+def _startup_bootstrap() -> None:
+    """Seed reference data, optional env-configured admin, and active ML artifact."""
+    settings = get_settings()
+    settings.storage_dir.mkdir(parents=True, exist_ok=True)
+    settings.artifacts_dir.mkdir(parents=True, exist_ok=True)
+
+    db = SessionLocal()
+    try:
+        seed_malware_families(db)
+
+        if settings.bootstrap_admin_email and settings.bootstrap_admin_password:
+            email = settings.bootstrap_admin_email.strip().lower()
+            if not db.query(User).filter(User.email == email).first():
+                db.add(
+                    User(
+                        email=email,
+                        username=email.split("@")[0],
+                        password_hash=hash_password(settings.bootstrap_admin_password),
+                        role=UserRole.ADMIN.value,
+                        is_active=True,
+                    )
+                )
+                db.commit()
+
+        # Load active ML model artifact if registered and present on disk
+        active_mv = db.query(ModelVersion).filter(ModelVersion.is_active == True).first()  # noqa: E712
+        if active_mv:
+            art_path = Path(active_mv.artifact_path)
+            if art_path.exists():
+                meta = json.loads(active_mv.metadata_json) if active_mv.metadata_json else {}
+                model_registry.load_artifact(
+                    active_mv.version,
+                    art_path,
+                    expected_sha256=meta.get("artifact_sha256"),
+                )
+            else:
+                logger.warning("Registered active model artifact missing on disk", extra={"extra_fields": {"version": active_mv.version}})
+    finally:
+        db.close()
 
 
-# ── Scan ──────────────────────────────────────────────────────────────────────
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    settings.effective_jwt_secret()  # validates production JWT requirement early
+    _run_migrations_or_init()
+    _startup_bootstrap()
+    logger.info("SENTINEL-CL initialized", extra={"extra_fields": {"env": settings.env, "auth_required": settings.auth_required}})
+    yield
+    model_registry.clear()
+    logger.info("SENTINEL-CL shutdown complete")
 
-@app.post(
-    "/api/scan",
-    response_model=schemas.ScanResponse,
-    status_code=status.HTTP_200_OK,
-    tags=["scanner"],
-    summary="Classify a file from PE feature metadata",
-)
-def api_scan(req: schemas.ScanRequest, db: Session = Depends(get_db)):
-    """
-    Accept PE feature metadata, run the classification pipeline,
-    persist the result, and return a full analysis report.
-    """
-    result = classify(req)
 
-    # Persist to database
-    scan = models.Scan(
-        filename       = result["filename"],
-        sha256         = result["sha256"],
-        entropy        = result["entropy"],
-        api_calls      = result["api_calls"],
-        imports_count  = result["imports_count"],
-        sections_count = result["sections_count"],
-        strings_count  = result["strings_count"],
-        file_size      = result["file_size"],
-        verdict        = result["verdict"],
-        confidence     = result["confidence"],
-        risk_score     = result["risk_score"],
-        threat_family  = result["threat_family"],
-        strategy       = result["strategy"],
-        explanation    = result["explanation"],
+def create_app() -> FastAPI:
+    settings = get_settings()
+    application = FastAPI(
+        title="SENTINEL-CL API",
+        description="AI Malware Intelligence, Static PE Forensics & Continual Learning Research Platform",
+        version="3.0.0",
+        docs_url="/api/docs",
+        redoc_url="/api/redoc",
+        lifespan=lifespan,
     )
-    db.add(scan)
-    db.commit()
-    db.refresh(scan)
 
-    # Add DB-generated fields to result
-    result["id"]         = scan.id
-    result["created_at"] = scan.created_at
+    register_exception_handlers(application)
 
-    # Remove internal key before serialising
-    result.pop("_cls", None)
-
-    return result
-
-
-# ── Scan History ──────────────────────────────────────────────────────────────
-
-@app.get(
-    "/api/scans",
-    response_model=List[schemas.ScanListItem],
-    tags=["scanner"],
-    summary="Return paginated scan history",
-)
-def api_scans(
-    skip: int = 0,
-    limit: int = 50,
-    db: Session = Depends(get_db),
-):
-    """Retrieve the most recent scans, newest first."""
-    scans = (
-        db.query(models.Scan)
-        .order_by(models.Scan.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
+    application.add_middleware(SecurityHeadersMiddleware)
+    application.add_middleware(RateLimitMiddleware)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
-    return scans
+
+    # Register modular API routers
+    for router in (
+        routes_health.router,
+        routes_auth.router,
+        routes_scans.router,
+        routes_ml.router,
+        routes_continual.router,
+        routes_intel.router,
+        routes_hunting.router,
+        routes_sandbox.router,
+        routes_reports.router,
+        routes_chat.router,
+    ):
+        application.include_router(router)
+
+    # Serve static frontend assets
+    frontend_dir = PROJECT_ROOT / "frontend"
+    if frontend_dir.exists():
+        css_dir = frontend_dir / "css"
+        js_dir = frontend_dir / "js"
+        if css_dir.exists():
+            application.mount("/css", StaticFiles(directory=str(css_dir)), name="css")
+        if js_dir.exists():
+            application.mount("/js", StaticFiles(directory=str(js_dir)), name="js")
+
+    @application.get("/{full_path:path}", include_in_schema=False)
+    def serve_frontend(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found.")
+        index = frontend_dir / "index.html"
+        if index.exists():
+            return FileResponse(str(index))
+        raise HTTPException(status_code=404, detail="Frontend assets not found.")
+
+    return application
 
 
-# ── Chat ──────────────────────────────────────────────────────────────────────
-
-@app.post(
-    "/api/chat",
-    response_model=schemas.ChatResponse,
-    tags=["chat"],
-    summary="AI security assistant",
-)
-async def api_chat(req: schemas.ChatRequest, db: Session = Depends(get_db)):
-    """
-    Send a message to the AI security assistant. Returns an AI response
-    and persists the exchange in the chat_logs table.
-    """
-    if not req.message.strip():
-        raise HTTPException(status_code=400, detail="Message cannot be empty.")
-
-    response_text = await get_ai_response(req.message)
-
-    # Persist conversation
-    log = models.ChatLog(message=req.message, response=response_text)
-    db.add(log)
-    db.commit()
-
-    return {"response": response_text}
-
-
-# ── Families ─────────────────────────────────────────────────────────────────
-
-@app.get(
-    "/api/families",
-    response_model=schemas.FamiliesResponse,
-    tags=["intelligence"],
-    summary="List all 20 malware families",
-)
-def api_families():
-    """Return the full malware family dataset used for training and exploration."""
-    enriched = [
-        {
-            "id":       i + 1,
-            "name":     f["name"],
-            "cat":      f["cat"],
-            "icon":     f["icon"],
-            "color":    f["color"],
-            "desc":     _FAMILY_DESCS.get(f["name"], ""),
-            "behavior": _FAMILY_BEHAVIORS.get(f["name"], ""),
-            "example":  _FAMILY_EXAMPLES.get(f["name"], ""),
-        }
-        for i, f in enumerate(FAMILIES)
-    ]
-    return {"families": enriched}
-
-
-# ── Serve index.html for all non-API, non-static routes ──────────────────────
-
-@app.get("/{full_path:path}", include_in_schema=False)
-def serve_frontend(full_path: str):
-    """Catch-all route that serves the React/SPA index.html."""
-    index = FRONTEND_DIR / "index.html"
-    if index.exists():
-        return FileResponse(str(index))
-    raise HTTPException(status_code=404, detail="Frontend not found. Run from project root.")
-
-
-# ════════════════════════════════════════════════════════════════════════════════
-#   STATIC DATA — family metadata (keeps scanner.py lean)
-# ════════════════════════════════════════════════════════════════════════════════
-
-_FAMILY_DESCS = {
-    "Ransomware-A":  "Encrypts user files and demands payment for decryption key.",
-    "Ransomware-B":  "Advanced ransomware with double extortion capability.",
-    "Trojan-C":      "Disguises as legitimate software to gain system access.",
-    "Trojan-D":      "Banking trojan targeting financial credentials.",
-    "Worm-E":        "Self-replicating malware that spreads across networks.",
-    "Spyware-F":     "Silently monitors user activity and exfiltrates data.",
-    "Adware-G":      "Displays unwanted ads and collects browsing data.",
-    "Rootkit-H":     "Hides malicious processes and maintains persistent access.",
-    "Backdoor-I":    "Provides unauthorized remote access to the system.",
-    "Keylogger-J":   "Records keystrokes to steal passwords and sensitive data.",
-    "Dropper-K":     "Installs other malware components on the system.",
-    "Banker-L":      "Steals banking credentials and financial information.",
-    "RAT-M":         "Remote Access Trojan giving full control to attacker.",
-    "Miner-N":       "Uses system resources to mine cryptocurrency.",
-    "Botnet-O":      "Enslaves machines for DDoS attacks or spam campaigns.",
-    "Exploit-P":     "Exploits software vulnerabilities to execute code.",
-    "Stealer-Q":     "Extracts credentials, cookies, and sensitive files.",
-    "Loader-R":      "Downloads and executes additional malicious payloads.",
-    "Fileless-S":    "Operates entirely in memory without writing to disk.",
-    "Polymorphic-T": "Changes its code signature on each infection to evade detection.",
-}
-
-_FAMILY_BEHAVIORS = {
-    "Ransomware-A":  "File encryption, ransom note creation, shadow copy deletion.",
-    "Ransomware-B":  "Data exfiltration before encryption, C2 communication.",
-    "Trojan-C":      "Hidden execution, backdoor installation, credential theft.",
-    "Trojan-D":      "Browser injection, keylogging, form grabbing.",
-    "Worm-E":        "Network scanning, self-propagation, exploit deployment.",
-    "Spyware-F":     "Keylogging, screenshot capture, microphone access.",
-    "Adware-G":      "Browser hijacking, popup generation, tracking.",
-    "Rootkit-H":     "Kernel manipulation, process hiding, privilege escalation.",
-    "Backdoor-I":    "Remote shell, file transfer, command execution.",
-    "Keylogger-J":   "Input capture, clipboard monitoring, screenshot logging.",
-    "Dropper-K":     "Payload decryption, installation, self-deletion.",
-    "Banker-L":      "Web injection, transaction hijacking, OTP interception.",
-    "RAT-M":         "Remote desktop, webcam access, file management.",
-    "Miner-N":       "CPU/GPU hijacking, network throttling, persistence.",
-    "Botnet-O":      "C2 registration, DDoS execution, spam relay.",
-    "Exploit-P":     "Memory corruption, privilege escalation, shellcode injection.",
-    "Stealer-Q":     "Browser data theft, crypto wallet extraction, FTP credentials.",
-    "Loader-R":      "HTTP download, payload execution, anti-analysis.",
-    "Fileless-S":    "PowerShell abuse, living-off-the-land, registry persistence.",
-    "Polymorphic-T": "Code mutation, encryption layer rotation, signature evasion.",
-}
-
-_FAMILY_EXAMPLES = {
-    "Ransomware-A":  "WannaCry, LockBit",
-    "Ransomware-B":  "REvil, BlackCat",
-    "Trojan-C":      "Emotet, Zeus",
-    "Trojan-D":      "TrickBot, Dridex",
-    "Worm-E":        "Conficker, Stuxnet",
-    "Spyware-F":     "FinFisher, Pegasus",
-    "Adware-G":      "Fireball, DollarRevenue",
-    "Rootkit-H":     "TDSS, ZeroAccess",
-    "Backdoor-I":    "NetCat, SubSeven",
-    "Keylogger-J":   "Ardamax, Refog",
-    "Dropper-K":     "TrojanDropper, Upatre",
-    "Banker-L":      "Carbanak, Gozi",
-    "RAT-M":         "DarkComet, NanoCore",
-    "Miner-N":       "XMRig, WannaMine",
-    "Botnet-O":      "Mirai, Necurs",
-    "Exploit-P":     "EternalBlue, BlueKeep",
-    "Stealer-Q":     "RedLine, Vidar",
-    "Loader-R":      "Smoke Loader, GuLoader",
-    "Fileless-S":    "PowerSploit, Cobalt Strike",
-    "Polymorphic-T": "Storm Worm, Virut",
-}
+app = create_app()
