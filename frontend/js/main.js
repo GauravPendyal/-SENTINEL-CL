@@ -1,110 +1,320 @@
-// ════════════════════════════════════════════
-//   GLOBAL DATA
-// ════════════════════════════════════════════
-const TASKS = [
-    { t: 1, cls: 10, n: 10, noR: 78, ganU: 79, perB: 80, perC: 81 },
-    { t: 2, cls: 11, n: 1, noR: 58, ganU: 66, perB: 68, perC: 71 },
-    { t: 3, cls: 12, n: 1, noR: 44, ganU: 57, perB: 60, perC: 64 },
-    { t: 4, cls: 13, n: 1, noR: 36, ganU: 50, perB: 54, perC: 58 },
-    { t: 5, cls: 14, n: 1, noR: 29, ganU: 45, perB: 49, perC: 54 },
-    { t: 6, cls: 15, n: 1, noR: 24, ganU: 40, perB: 44, perC: 49 },
-    { t: 7, cls: 16, n: 1, noR: 21, ganU: 36, perB: 40, perC: 45 },
-    { t: 8, cls: 17, n: 1, noR: 19, ganU: 33, perB: 37, perC: 41 },
-    { t: 9, cls: 18, n: 1, noR: 17, ganU: 29, perB: 33, perC: 37 },
-    { t: 10, cls: 19, n: 1, noR: 16, ganU: 27, perB: 30, perC: 34 },
-    { t: 11, cls: 20, n: 1, noR: 14.9, ganU: 24.9, perB: 27.9, perC: 30.9 },
-];
+// Navigation, authentication UI, Overview, Reports, and Settings controllers.
 
-const FAMILIES = [
-    { name: 'Ransomware-A', cat: 'Ransomware', icon: '🔒', color: '#EF4444', desc: 'Encrypts user files and demands payment for decryption key.', behavior: 'File encryption, ransom note creation, shadow copy deletion.', example: 'WannaCry, LockBit' },
-    { name: 'Ransomware-B', cat: 'Ransomware', icon: '🔐', color: '#EF4444', desc: 'Advanced ransomware with double extortion capability.', behavior: 'Data exfiltration before encryption, C2 communication.', example: 'REvil, BlackCat' },
-    { name: 'Trojan-C', cat: 'Trojan', icon: '🐴', color: '#F59E0B', desc: 'Disguises as legitimate software to gain system access.', behavior: 'Hidden execution, backdoor installation, credential theft.', example: 'Emotet, Zeus' },
-    { name: 'Trojan-D', cat: 'Trojan', icon: '🎭', color: '#F59E0B', desc: 'Banking trojan targeting financial credentials.', behavior: 'Browser injection, keylogging, form grabbing.', example: 'TrickBot, Dridex' },
-    { name: 'Worm-E', cat: 'Worm', icon: '🪱', color: '#8B5CF6', desc: 'Self-replicating malware that spreads across networks.', behavior: 'Network scanning, self-propagation, exploit deployment.', example: 'Conficker, Stuxnet' },
-    { name: 'Spyware-F', cat: 'Spyware', icon: '👁', color: '#0EA5E9', desc: 'Silently monitors user activity and exfiltrates data.', behavior: 'Keylogging, screenshot capture, microphone access.', example: 'FinFisher, Pegasus' },
-    { name: 'Adware-G', cat: 'Adware', icon: '📢', color: '#10B981', desc: 'Displays unwanted ads and collects browsing data.', behavior: 'Browser hijacking, popup generation, tracking.', example: 'Fireball, DollarRevenue' },
-    { name: 'Rootkit-H', cat: 'Rootkit', icon: '🦷', color: '#6366F1', desc: 'Hides malicious processes and maintains persistent access.', behavior: 'Kernel manipulation, process hiding, privilege escalation.', example: 'TDSS, ZeroAccess' },
-    { name: 'Backdoor-I', cat: 'Backdoor', icon: '🚪', color: '#EC4899', desc: 'Provides unauthorized remote access to the system.', behavior: 'Remote shell, file transfer, command execution.', example: 'NetCat, SubSeven' },
-    { name: 'Keylogger-J', cat: 'Spyware', icon: '⌨️', color: '#0EA5E9', desc: 'Records keystrokes to steal passwords and sensitive data.', behavior: 'Input capture, clipboard monitoring, screenshot logging.', example: 'Ardamax, Refog' },
-    { name: 'Dropper-K', cat: 'Dropper', icon: '💧', color: '#F97316', desc: 'Installs other malware components on the system.', behavior: 'Payload decryption, installation, self-deletion.', example: 'TrojanDropper, Upatre' },
-    { name: 'Banker-L', cat: 'Trojan', icon: '💰', color: '#F59E0B', desc: 'Steals banking credentials and financial information.', behavior: 'Web injection, transaction hijacking, OTP interception.', example: 'Carbanak, Gozi' },
-    { name: 'RAT-M', cat: 'RAT', icon: '🐀', color: '#94A3B8', desc: 'Remote Access Trojan giving full control to attacker.', behavior: 'Remote desktop, webcam access, file management.', example: 'DarkComet, NanoCore' },
-    { name: 'Miner-N', cat: 'Miner', icon: '⛏', color: '#84CC16', desc: 'Uses system resources to mine cryptocurrency.', behavior: 'CPU/GPU hijacking, network throttling, persistence.', example: 'XMRig, WannaMine' },
-    { name: 'Botnet-O', cat: 'Botnet', icon: '🤖', color: '#6366F1', desc: 'Enslaves machines for DDoS attacks or spam campaigns.', behavior: 'C2 registration, DDoS execution, spam relay.', example: 'Mirai, Necurs' },
-    { name: 'Exploit-P', cat: 'Exploit', icon: '💥', color: '#EF4444', desc: 'Exploits software vulnerabilities to execute code.', behavior: 'Memory corruption, privilege escalation, shellcode injection.', example: 'EternalBlue, BlueKeep' },
-    { name: 'Stealer-Q', cat: 'Stealer', icon: '🦝', color: '#F97316', desc: 'Extracts credentials, cookies, and sensitive files.', behavior: 'Browser data theft, crypto wallet extraction, FTP credentials.', example: 'RedLine, Vidar' },
-    { name: 'Loader-R', cat: 'Dropper', icon: '📦', color: '#F97316', desc: 'Downloads and executes additional malicious payloads.', behavior: 'HTTP download, payload execution, anti-analysis.', example: 'Smoke Loader, GuLoader' },
-    { name: 'Fileless-S', cat: 'Fileless', icon: '👻', color: '#8B5CF6', desc: 'Operates entirely in memory without writing to disk.', behavior: 'PowerShell abuse, living-off-the-land, registry persistence.', example: 'PowerSploit, Cobalt Strike' },
-    { name: 'Polymorphic-T', cat: 'Advanced', icon: '🔮', color: '#EC4899', desc: 'Changes its code signature on each infection to evade detection.', behavior: 'Code mutation, encryption layer rotation, signature evasion.', example: 'Storm Worm, Virut' },
-];
-
-const PRESETS = {
-    packed: [45056, 7.6, 68, 9, 312, 45],
-    ransomware: [524288, 7.2, 48, 6, 220, 80],
-    trojan: [102400, 6.1, 55, 7, 180, 120],
-    clean: [2097152, 3.2, 15, 4, 45, 320],
-    script: [8192, 4.8, 8, 1, 60, 200],
-    suspicious: [65536, 5.5, 35, 5, 130, 100],
+const PAGE_META = {
+    overview: ['Overview', 'Real-time operational telemetry & model posture'],
+    scanner: ['File Scanner', 'Multipart binary upload, PE extraction & classification'],
+    sample: ['Sample Intelligence', 'PE headers, sections, imports, XAI & ATT&CK'],
+    hunting: ['Investigation Workbench', 'Threat hunting search & case management'],
+    graph: ['Threat Graph', 'Provenance-tracked sample & indicator relationships'],
+    intel: ['Threat Intelligence', 'External TI adapters, DB analytics & family catalog'],
+    continual: ['Continual Learning', 'Replay strategy benchmarks & forgetting curves'],
+    laboratory: ['Model Laboratory', 'Model training, calibration & evaluation metrics'],
+    experiments: ['Experiment History', 'Training runs, checkpoints & datasets'],
+    reports: ['Reports', 'JSON & PDF incident report generation'],
+    settings: ['Settings', 'Governance, sandbox status & audit logs'],
 };
 
-// ════════════════════════════════════════════
-//   NAVIGATION
-// ════════════════════════════════════════════
-const PAGE_TITLES = {
-    home: 'Overview',
-    scanner: 'File Scanner',
-    dashboard: 'Results Dashboard',
-    continual: 'Continual Learning',
-    replay: 'Replay Lab',
-    research: 'Research',
-    explorer: 'Malware Explorer',
-    intel: 'Threat Intelligence',
-    api: 'API Docs'
-};
+window.currentScanId = null;
 
-let currentPage = 'home';
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+}
 
-function nav(id) {
+function nav(pageId) {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-    const page = document.getElementById('page-' + id);
-    if (!page) return;
-    page.classList.add('active');
-    document.querySelectorAll('.nav-item').forEach(n => {
-        if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + id + "'"))
-            n.classList.add('active');
+
+    const pageEl = document.getElementById('page-' + pageId);
+    if (!pageEl) return;
+    pageEl.classList.add('active');
+
+    const navBtn = document.querySelector(`.nav-item[data-page="${pageId}"]`);
+    if (navBtn) navBtn.classList.add('active');
+
+    const meta = PAGE_META[pageId] || [pageId, ''];
+    document.getElementById('topbar-title').textContent = meta[0];
+    document.getElementById('topbar-sub').textContent = meta[1];
+    document.getElementById('sidebar').classList.remove('open');
+
+    if (pageId === 'overview') loadOverview();
+    if (pageId === 'sample') initSamplePage();
+    if (pageId === 'hunting') { loadCases(); runThreatHunt(); }
+    if (pageId === 'graph') loadThreatGraph();
+    if (pageId === 'intel') initIntelPage();
+    if (pageId === 'continual') loadContinualObservatory();
+    if (pageId === 'laboratory') loadModelLaboratory();
+    if (pageId === 'experiments') loadExperimentHistory();
+    if (pageId === 'reports') initReportsPage();
+    if (pageId === 'settings') loadSettingsPage();
+}
+
+function updateAuthUI() {
+    const user = SentinelAPI.getUser();
+    const badge = document.getElementById('auth-user-badge');
+    const btn = document.getElementById('auth-action-btn');
+    if (user && SentinelAPI.getToken()) {
+        badge.textContent = `${user.email} (${user.role})`;
+        badge.className = 'badge blue';
+        btn.textContent = 'Sign Out';
+        btn.onclick = logoutUser;
+    } else {
+        badge.textContent = 'Not signed in';
+        badge.className = 'badge gray';
+        btn.textContent = 'Sign In';
+        btn.onclick = openAuthModal;
+    }
+}
+
+function openAuthModal() {
+    document.getElementById('auth-error').style.display = 'none';
+    document.getElementById('auth-modal').classList.add('open');
+}
+
+function closeAuthModal() {
+    document.getElementById('auth-modal').classList.remove('open');
+}
+
+function logoutUser() {
+    SentinelAPI.clearSession();
+    updateAuthUI();
+    openAuthModal();
+}
+
+async function submitAuth(action) {
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    const errEl = document.getElementById('auth-error');
+    errEl.style.display = 'none';
+    try {
+        const res = await SentinelAPI.request(`/api/auth/${action}`, {
+            method: 'POST',
+            body: JSON.stringify({ email, password }),
+        });
+        SentinelAPI.setSession(res.access_token, res.user);
+        updateAuthUI();
+        closeAuthModal();
+        refreshSystemHealth();
+        loadOverview();
+    } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+    }
+}
+
+async function refreshSystemHealth() {
+    try {
+        const resp = await fetch('/health');
+        const h = await resp.json();
+        document.getElementById('sys-status-text').textContent = h.status === 'ok' ? 'System Online' : 'Degraded';
+        document.getElementById('sys-mode-text').textContent =
+            h.active_model ? `ML: ${h.active_model}` : 'Mode: Heuristic Fallback';
+    } catch {
+        document.getElementById('sys-status-text').textContent = 'Offline';
+    }
+}
+
+async function loadOverview() {
+    const { esc, verdictBadge } = SentinelAPI;
+    const kpiRoot = document.getElementById('overview-kpis');
+    if (!SentinelAPI.getToken()) {
+        kpiRoot.innerHTML = '<div class="alert info" style="grid-column:1/-1;">Sign in or register an account to access operational scan telemetry and analysis endpoints.</div>';
+        return;
+    }
+    try {
+        const data = await SentinelAPI.request('/api/overview');
+        const k = data.kpis;
+        kpiRoot.innerHTML = `
+            <div class="kpi-card"><div class="kpi-val">${k.total_scans}</div><div class="kpi-label">Samples Analyzed</div></div>
+            <div class="kpi-card"><div class="kpi-val" style="color:var(--red)">${k.malware_detections}</div><div class="kpi-label">Malware Detections</div></div>
+            <div class="kpi-card"><div class="kpi-val" style="color:var(--amber)">${k.suspicious_samples}</div><div class="kpi-label">Suspicious Samples</div></div>
+            <div class="kpi-card"><div class="kpi-val" style="color:var(--green)">${k.clean_samples}</div><div class="kpi-label">Clean Samples</div></div>
+            <div class="kpi-card"><div class="kpi-val" style="color:var(--accent-hi)">${k.open_cases}</div><div class="kpi-label">Open Investigations</div></div>
+        `;
+
+        const mh = data.model_health;
+        const le = data.latest_experiment;
+        document.getElementById('overview-model-health').innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:8px;font-size:0.8rem;">
+                <div>Active Mode: <span class="badge ${mh.mode === 'ml_inference' ? 'green' : 'amber'}">${esc(mh.mode)}</span></div>
+                <div>Active Model: <span class="mono">${esc(mh.active_version || 'None (heuristic fallback)')}</span></div>
+                <div>Calibrated: <span class="badge ${mh.is_calibrated ? 'green' : 'gray'}">${mh.is_calibrated ? 'Yes' : 'No'}</span></div>
+                <div>Latest Eval Accuracy / Macro-F1: <span class="mono">${mh.latest_eval_accuracy !== null ? mh.latest_eval_accuracy + '% / ' + mh.latest_eval_f1 + '%' : 'Not evaluated'}</span></div>
+                <hr style="border:none;border-top:1px solid var(--border);margin:4px 0;">
+                <div>Latest CL Experiment: ${le ? `<b>${esc(le.name)}</b> (best: ${esc(le.summary?.best_strategy || '—')} @ ${le.summary?.best_final_accuracy ?? '—'}%)` : '<span style="color:var(--text3)">No CL benchmark run yet</span>'}</div>
+            </div>
+        `;
+
+        const fams = data.family_distribution || [];
+        if (fams.length === 0) {
+            document.getElementById('overview-family-dist').innerHTML = '<div class="empty-state">No threat family assignments recorded yet.</div>';
+        } else {
+            const maxC = Math.max(...fams.map(f => f.count), 1);
+            document.getElementById('overview-family-dist').innerHTML = fams.map(f => `
+                <div class="bar-row">
+                    <div>${esc(f.family)}</div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${(f.count / maxC) * 100}%;background:var(--accent);"></div></div>
+                    <div class="mono" style="text-align:right;">${f.count}</div>
+                </div>
+            `).join('');
+        }
+
+        const scansTbody = document.getElementById('overview-recent-scans');
+        scansTbody.innerHTML = data.recent_scans.length ? data.recent_scans.map(s => `
+            <tr style="cursor:pointer;" onclick="openScan(${s.id})">
+                <td class="mono">${esc(s.filename)}</td>
+                <td><span class="badge gray">${esc(s.analysis_mode)}</span></td>
+                <td><span class="badge ${verdictBadge(s.verdict)}">${esc(s.verdict)}</span></td>
+                <td class="mono">${s.risk_score ?? '—'}</td>
+                <td class="mono">${esc((s.sha256 || '').slice(0, 14))}...</td>
+            </tr>
+        `).join('') : '<tr><td colspan="5" class="empty-state">No scans yet.</td></tr>';
+
+        const casesTbody = document.getElementById('overview-recent-cases');
+        casesTbody.innerHTML = data.recent_investigations.length ? data.recent_investigations.map(c => `
+            <tr>
+                <td>${esc(c.title)}</td>
+                <td><span class="badge ${c.severity === 'critical' || c.severity === 'high' ? 'red' : 'amber'}">${esc(c.severity)}</span></td>
+                <td><span class="badge blue">${esc(c.status)}</span></td>
+                <td class="mono">${esc((c.created_at || '').slice(0, 10))}</td>
+            </tr>
+        `).join('') : '<tr><td colspan="4" class="empty-state">No investigations created yet.</td></tr>';
+    } catch (err) {
+        kpiRoot.innerHTML = `<div class="alert err" style="grid-column:1/-1;">${esc(err.message)}</div>`;
+    }
+}
+
+function openScan(scanId) {
+    window.currentScanId = scanId;
+    nav('sample');
+}
+
+async function initReportsPage() {
+    const sel = document.getElementById('report-scan-select');
+    const { esc } = SentinelAPI;
+    try {
+        const scans = await SentinelAPI.request('/api/scans?limit=50');
+        sel.innerHTML = scans.length
+            ? scans.map(s => `<option value="${s.id}">#${s.id} — ${esc(s.filename)} (${esc(s.verdict)})</option>`).join('')
+            : '<option value="">No scans available</option>';
+        if (window.currentScanId) sel.value = String(window.currentScanId);
+    } catch {
+        sel.innerHTML = '<option value="">Sign in required</option>';
+    }
+}
+
+async function previewJsonReport() {
+    const id = document.getElementById('report-scan-select').value;
+    if (!id) return;
+    const pre = document.getElementById('report-json-preview');
+    try {
+        const rep = await SentinelAPI.request(`/api/reports/${id}/json`);
+        pre.textContent = JSON.stringify(rep, null, 2);
+        pre.style.display = 'block';
+    } catch (err) {
+        pre.textContent = err.message;
+        pre.style.display = 'block';
+    }
+}
+
+async function downloadReport(fmt) {
+    const id = document.getElementById('report-scan-select').value;
+    if (!id) return;
+    const resp = await SentinelAPI.request(`/api/reports/${id}/${fmt}`);
+    if (fmt === 'json') {
+        const blob = new Blob([JSON.stringify(resp, null, 2)], { type: 'application/json' });
+        triggerBlobDownload(blob, `sentinel_report_scan_${id}.json`);
+    } else {
+        const blob = await resp.blob();
+        triggerBlobDownload(blob, `sentinel_report_scan_${id}.pdf`);
+    }
+}
+
+function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+}
+
+async function loadSettingsPage() {
+    const { esc } = SentinelAPI;
+    try {
+        const cfg = await SentinelAPI.request('/api/settings/config');
+        document.getElementById('settings-config-box').innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:6px;font-size:0.78rem;">
+                <div>Environment: <span class="badge blue">${esc(cfg.environment)}</span></div>
+                <div>Auth Required: <span class="badge ${cfg.auth_required ? 'green' : 'amber'}">${cfg.auth_required}</span></div>
+                <div>Max Upload Size: <span class="mono">${cfg.max_upload_size_mb} MB</span></div>
+                <div>Retain Uploaded Samples: <span class="badge ${cfg.retain_uploaded_samples ? 'amber' : 'green'}">${cfg.retain_uploaded_samples} (${cfg.sample_retention_days}d)</span></div>
+                <div>Rate Limits: <span class="mono">${cfg.rate_limit_per_minute}/min API · ${cfg.upload_rate_limit_per_minute}/min upload</span></div>
+                <div>External AI Providers Allowed: <span class="badge ${cfg.ai_provider_allow_external ? 'amber' : 'green'}">${cfg.ai_provider_allow_external}</span></div>
+            </div>
+        `;
+
+        const sb = cfg.sandbox;
+        const subs = await SentinelAPI.request('/api/sandbox/submissions');
+        document.getElementById('settings-sandbox-box').innerHTML = `
+            <div class="alert ${sb.configured ? 'ok' : 'warn'}">${esc(sb.message)}</div>
+            <div style="font-size:0.76rem;color:var(--text2);">Recent Sandbox Jobs: ${(subs.submissions || []).length}</div>
+        `;
+
+        const user = SentinelAPI.getUser();
+        if (user && user.role === 'admin') {
+            document.getElementById('admin-users-card').style.display = 'block';
+            document.getElementById('admin-audit-card').style.display = 'block';
+            const users = await SentinelAPI.request('/api/auth/users');
+            document.getElementById('admin-users-box').innerHTML = `
+                <table class="tbl"><thead><tr><th>ID</th><th>Email</th><th>Role</th><th>Change Role</th></tr></thead>
+                <tbody>${users.map(u => `
+                    <tr>
+                        <td class="mono">${u.id}</td><td>${esc(u.email)}</td><td><span class="badge blue">${esc(u.role)}</span></td>
+                        <td>
+                            <select class="select" style="width:120px;" onchange="changeUserRole(${u.id}, this.value)">
+                                <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>viewer</option>
+                                <option value="analyst" ${u.role === 'analyst' ? 'selected' : ''}>analyst</option>
+                                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>admin</option>
+                            </select>
+                        </td>
+                    </tr>
+                `).join('')}</tbody></table>
+            `;
+
+            const logs = await SentinelAPI.request('/api/settings/audit-logs?limit=40');
+            document.getElementById('admin-audit-box').innerHTML = `
+                <div class="table-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Resource</th><th>Status</th></tr></thead>
+                <tbody>${logs.map(l => `
+                    <tr>
+                        <td class="mono">${esc((l.created_at || '').slice(0, 19))}</td>
+                        <td>${esc(l.actor_email)}</td>
+                        <td class="mono">${esc(l.action)}</td>
+                        <td class="mono">${esc(l.resource_type || '')}:${esc(l.resource_id || '')}</td>
+                        <td><span class="badge ${l.status === 'success' ? 'green' : 'red'}">${esc(l.status)}</span></td>
+                    </tr>
+                `).join('')}</tbody></table></div>
+            `;
+        } else {
+            document.getElementById('admin-users-card').style.display = 'none';
+            document.getElementById('admin-audit-card').style.display = 'none';
+        }
+    } catch (err) {
+        document.getElementById('settings-config-box').innerHTML = `<div class="alert err">${esc(err.message)}</div>`;
+    }
+}
+
+async function changeUserRole(uid, role) {
+    await SentinelAPI.request(`/api/auth/users/${uid}/role`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
     });
-    document.getElementById('topbar-title').textContent = PAGE_TITLES[id] || id;
-    currentPage = id;
-    if (id === 'dashboard') initDashboard();
-    if (id === 'continual') initContinual();
-    if (id === 'replay') initReplay();
-    if (id === 'explorer') initExplorer();
-    if (id === 'intel') initIntel();
-    window.scrollTo(0, 0);
+    loadSettingsPage();
 }
 
-// ════════════════════════════════════════════
-//   GLOBAL HELPERS
-// ════════════════════════════════════════════
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-function fmtBytes(b) {
-    return b < 1024 ? b + ' B'
-        : b < 1048576 ? (b / 1024).toFixed(1) + ' KB'
-            : (b / 1048576).toFixed(2) + ' MB';
-}
-
-function sLabel(s) {
-    return {
-        perclass: 'Per-Class Logits',
-        perbatch: 'Per-Batch Logits',
-        unfiltered: 'GAN Unfiltered',
-        noreplay: 'No Replay'
-    }[s];
-}
-
-async function sha256(str) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
+document.addEventListener('DOMContentLoaded', () => {
+    updateAuthUI();
+    refreshSystemHealth();
+    loadOverview();
+});

@@ -1,427 +1,332 @@
-// ════════════════════════════════════════════
-//   FILE UPLOAD & PRESETS
-// ════════════════════════════════════════════
-let currentFileName = 'unknown.file';
+// File Scanner (multipart upload + manual metadata) & Sample Intelligence Inspector.
 
-function initScanner() {
+let selectedUploadFile = null;
+let sectionEntropyChart = null;
+
+const MANUAL_PRESETS = {
+    packed: ['packed_sample.exe', 45056, 7.6, 68, 9, 312, 45],
+    ransomware: ['ransom_profile.exe', 524288, 7.3, 48, 6, 220, 80],
+    clean: ['clean_tool.exe', 2097152, 3.2, 15, 4, 45, 320],
+};
+
+function initScannerListeners() {
     const dz = document.getElementById('drop-zone');
     const fi = document.getElementById('file-inp');
     if (!dz || !fi) return;
 
+    dz.addEventListener('click', () => fi.click());
+    dz.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fi.click(); });
     dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
     dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
     dz.addEventListener('drop', e => {
         e.preventDefault();
         dz.classList.remove('drag');
-        if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+        if (e.dataTransfer.files[0]) setSelectedFile(e.dataTransfer.files[0]);
     });
     fi.addEventListener('change', e => {
-        if (e.target.files[0]) loadFile(e.target.files[0]);
+        if (e.target.files[0]) setSelectedFile(e.target.files[0]);
     });
 }
 
-function loadFile(file) {
-    currentFileName = file.name;
-    const ext = file.name.split('.').pop().toLowerCase();
-    const bin = ['exe', 'dll', 'sys', 'bin', 'dat'];
-    const scr = ['js', 'py', 'bat', 'ps1', 'vbs', 'sh'];
-    let e = 4.5, im = 20, sc = 4, ap = 80, st = 60;
-    if (bin.includes(ext)) {
-        e = 5.8 + Math.random() * 1.8;
-        im = 25 + ~~(Math.random() * 50);
-        sc = 4 + ~~(Math.random() * 5);
-        ap = 100 + ~~(Math.random() * 200);
-        st = 40 + ~~(Math.random() * 100);
-    } else if (scr.includes(ext)) {
-        e = 4.2 + Math.random() * 1.2;
-        im = 5 + ~~(Math.random() * 15);
-        sc = 1;
-        ap = 20 + ~~(Math.random() * 70);
-        st = 80 + ~~(Math.random() * 150);
-    } else {
-        e = 3.5 + Math.random() * 3;
-        im = ~~(Math.random() * 30);
-        sc = 2 + ~~(Math.random() * 5);
-        ap = ~~(Math.random() * 100);
-        st = 30 + ~~(Math.random() * 200);
-    }
-    setFeatures(file.size, +e.toFixed(2), im, sc, ap, st);
-    document.getElementById('upload-title').textContent = '✓ ' + file.name + ' (' + fmtBytes(file.size) + ')';
-    const dz = document.getElementById('drop-zone');
-    dz.style.borderColor = 'var(--green)';
-    dz.style.background = 'var(--green-bg)';
+function setSelectedFile(file) {
+    selectedUploadFile = file;
+    document.getElementById('upload-title').textContent = `Selected: ${file.name} (${SentinelAPI.fmtBytes(file.size)})`;
+    document.getElementById('scanner-error').style.display = 'none';
 }
 
-function setFeatures(sz, en, im, sc, ap, st) {
-    ['f0', 'f1', 'f2', 'f3', 'f4', 'f5'].forEach((id, i) => {
-        document.getElementById(id).value = [sz, en, im, sc, ap, st][i];
-    });
+function clearUpload() {
+    selectedUploadFile = null;
+    document.getElementById('file-inp').value = '';
+    document.getElementById('upload-title').textContent = 'Drop PE or script file here, or click to select';
+    document.getElementById('scanner-error').style.display = 'none';
+    document.getElementById('scan-timeline-card').style.display = 'none';
 }
 
-function loadPreset(key) {
-    const p = PRESETS[key];
-    if (p) {
-        setFeatures(...p);
-        currentFileName = key + '_sample.exe';
-    }
+function fillManualPreset(key) {
+    const p = MANUAL_PRESETS[key];
+    if (!p) return;
+    document.getElementById('mf-name').value = p[0];
+    document.getElementById('mf-size').value = p[1];
+    document.getElementById('mf-ent').value = p[2];
+    document.getElementById('mf-imp').value = p[3];
+    document.getElementById('mf-sec').value = p[4];
+    document.getElementById('mf-api').value = p[5];
+    document.getElementById('mf-str').value = p[6];
 }
 
-// ════════════════════════════════════════════
-//   SCANNER — SCAN LOGS & PROGRESS
-// ════════════════════════════════════════════
-const SCAN_LOGS = [
-    'Initializing model engine…',
-    'Reading file metadata…',
-    'Computing SHA256 fingerprint…',
-    'Extracting PE headers…',
-    'Calculating Shannon entropy…',
-    'Analyzing import table…',
-    'Counting API call signatures…',
-    'Extracting string artifacts…',
-    'Normalizing with StandardScaler…',
-    'Forward pass: Layer 1 (6→16, ReLU)…',
-    'Forward pass: Layer 2 (16→8, ReLU)…',
-    'Computing output logits (8→20)…',
-    'Applying replay strategy filter…',
-    'Scoring against class prototypes…',
-    'Computing softmax probabilities…',
-    'Generating threat explanation…',
-    'Building similarity index…',
-    'Compiling intelligence report…',
-];
-
-let radarChart = null;
-
-async function runScan() {
-    const vals = [0, 1, 2, 3, 4, 5].map(i => parseFloat(document.getElementById('f' + i).value));
-    if (vals.some(isNaN)) { alert('Please fill in all 6 features or use a preset.'); return; }
-
-    document.getElementById('scan-btn').disabled = true;
-    document.getElementById('result-panel').classList.remove('show', 'clean', 'malware', 'suspicious');
-
-    const sp = document.getElementById('scan-panel');
-    const log = document.getElementById('scan-log');
-    const prog = document.getElementById('scan-prog');
-    sp.classList.add('show');
-    log.innerHTML = '';
-    prog.style.width = '0%';
-
-    for (let i = 0; i < SCAN_LOGS.length; i++) {
-        await sleep(160 + Math.random() * 80);
-        const line = document.createElement('div');
-        line.className = 'log-line active';
-        line.textContent = '› ' + SCAN_LOGS[i];
-        log.appendChild(line);
-        if (log.children.length > 1) log.children[log.children.length - 2].className = 'log-line done';
-        prog.style.width = ((i + 1) / SCAN_LOGS.length * 100) + '%';
-        document.getElementById('scan-status-text').textContent = SCAN_LOGS[i].toUpperCase();
+async function runUploadScan() {
+    const errEl = document.getElementById('scanner-error');
+    errEl.style.display = 'none';
+    if (!selectedUploadFile) {
+        errEl.textContent = 'Please select a file before starting analysis.';
+        errEl.style.display = 'block';
+        return;
     }
-    await sleep(300);
-    sp.classList.remove('show');
+    const btn = document.getElementById('upload-scan-btn');
+    btn.disabled = true;
+    btn.textContent = 'Analyzing...';
 
-    // Call the backend API
     try {
-        const features = {
-            filename: currentFileName,
-            file_size: vals[0],
-            entropy: vals[1],
-            imports_count: vals[2],
-            sections_count: vals[3],
-            api_calls: vals[4],
-            strings_count: vals[5],
-            strategy: document.getElementById('strategy').value
-        };
-
-        const resp = await fetch('/api/scan', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(features)
-        });
-
-        if (!resp.ok) throw new Error('Backend error');
-        const data = await resp.json();
-        renderResult(data, vals);
+        const fd = new FormData();
+        fd.append('file', selectedUploadFile);
+        fd.append('analysis_mode', document.getElementById('upload-mode').value);
+        fd.append('strategy', document.getElementById('upload-strategy').value);
+        const detail = await SentinelAPI.request('/api/scans/upload', { method: 'POST', body: fd });
+        renderScanTimeline(detail);
     } catch (err) {
-        console.warn('Backend unavailable, using local classification:', err);
-        const result = await classifyFileLocally(vals);
-        renderResult(result, vals);
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Analyze Uploaded File';
     }
-
-    document.getElementById('scan-btn').disabled = false;
 }
 
-// ════════════════════════════════════════════
-//   LOCAL CLASSIFICATION (fallback)
-// ════════════════════════════════════════════
-async function classifyFileLocally(vals) {
-    const [sz, en, im, sc, ap, st] = vals;
-    let score = 0;
-    if (en > 7.2) score += 40; else if (en > 6.5) score += 28; else if (en > 5.5) score += 15; else if (en > 4.5) score += 6;
-    if (ap > 300) score += 28; else if (ap > 180) score += 18; else if (ap > 100) score += 10;
-    if (im > 60) score += 18; else if (im > 35) score += 10; else if (im > 20) score += 5;
-    if (sc > 8) score += 14; else if (sc > 5) score += 8;
-    if (sz < 2000 && ap > 30) score += 10;
-    if (st > 400) score -= 10;
-    if (en < 3.5) score -= 20;
-    if (sz > 2000000) score -= 8;
-    score = Math.min(100, Math.max(0, score + (Math.random() - .5) * 8));
+async function runManualScan() {
+    const errEl = document.getElementById('scanner-error');
+    errEl.style.display = 'none';
+    try {
+        const payload = {
+            filename: document.getElementById('mf-name').value.trim() || 'sample.exe',
+            file_size: Number(document.getElementById('mf-size').value),
+            entropy: Number(document.getElementById('mf-ent').value),
+            imports_count: parseInt(document.getElementById('mf-imp').value, 10),
+            sections_count: parseInt(document.getElementById('mf-sec').value, 10),
+            api_calls: parseInt(document.getElementById('mf-api').value, 10),
+            strings_count: parseInt(document.getElementById('mf-str').value, 10),
+            analysis_mode: document.getElementById('upload-mode').value,
+            strategy: document.getElementById('upload-strategy').value,
+        };
+        const detail = await SentinelAPI.request('/api/scan', { method: 'POST', body: JSON.stringify(payload) });
+        renderScanTimeline(detail);
+    } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+    }
+}
 
-    const strat = document.getElementById('strategy').value;
-    const accMap = { perclass: 30.9, perbatch: 27.9, unfiltered: 24.9, noreplay: 14.9 };
-    let verdict, cls, threat, conf;
-    if (score >= 55) {
-        verdict = 'Malware Detected'; cls = 'malware';
-        conf = Math.min(98, 60 + score * .38);
-        threat = en > 7.2 ? 'Polymorphic/Packed' : ap > 250 ? 'Trojan / RAT' : im > 50 ? 'Dropper / Loader' : sc > 8 ? 'Rootkit' : 'Generic Malware';
-    } else if (score >= 28) {
-        verdict = 'Suspicious File'; cls = 'suspicious';
-        conf = Math.min(82, 42 + score * .7);
-        threat = 'Potentially Unwanted Program';
+function renderScanTimeline(detail) {
+    const { esc, verdictBadge } = SentinelAPI;
+    window.currentScanId = detail.id;
+    const card = document.getElementById('scan-timeline-card');
+    card.style.display = 'block';
+
+    document.getElementById('scan-quick-verdict').innerHTML = `
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <span class="badge ${verdictBadge(detail.verdict)}">${esc(detail.verdict)}</span>
+            <span class="badge blue">${esc(detail.analysis_mode)} (${esc(detail.model_version)})</span>
+            <span class="mono">Risk: ${detail.risk_score}/100 (${esc(detail.risk_level)})</span>
+            <span class="mono">Confidence: ${detail.confidence}%</span>
+            <span class="mono">Family: ${esc(detail.threat_family)}</span>
+        </div>
+        <div class="mono" style="font-size:0.7rem;color:var(--text3);margin-top:6px;">SHA-256: ${esc(detail.sha256)}</div>
+    `;
+
+    const statusBadge = s => s === 'success' ? 'green' : s === 'warning' ? 'amber' : s === 'failure' ? 'red' : 'gray';
+    document.getElementById('scan-stages-list').innerHTML = (detail.stages || []).map(st => `
+        <div class="stage-row">
+            <div><b>${esc(st.stage)}</b> — <span style="color:var(--text2)">${esc(st.detail)}</span></div>
+            <div style="display:flex;gap:8px;align-items:center;">
+                <span class="mono" style="color:var(--text3)">${st.duration_ms} ms</span>
+                <span class="badge ${statusBadge(st.status)}">${esc(st.status)}</span>
+            </div>
+        </div>
+    `).join('');
+}
+
+async function initSamplePage() {
+    const sel = document.getElementById('sample-selector');
+    const { esc } = SentinelAPI;
+    try {
+        const scans = await SentinelAPI.request('/api/scans?limit=50');
+        sel.innerHTML = scans.length
+            ? scans.map(s => `<option value="${s.id}">#${s.id} · ${esc(s.filename)} (${esc(s.verdict)})</option>`).join('')
+            : '<option value="">No scans available</option>';
+
+        const targetId = window.currentScanId || (scans[0] && scans[0].id);
+        if (targetId) {
+            sel.value = String(targetId);
+            await loadSampleDetail(targetId);
+        }
+    } catch (err) {
+        document.getElementById('sample-detail-root').innerHTML = `<div class="alert warn">${esc(err.message)}</div>`;
+    }
+}
+
+async function loadSampleDetail(scanId) {
+    if (!scanId) return;
+    window.currentScanId = Number(scanId);
+    const root = document.getElementById('sample-detail-root');
+    const { esc, verdictBadge, fmtBytes } = SentinelAPI;
+    root.innerHTML = '<div class="card"><div class="card-body">Loading sample intelligence...</div></div>';
+
+    try {
+        const d = await SentinelAPI.request(`/api/scans/${scanId}`);
+        const pe = d.pe_metadata || {};
+        const hdr = pe.headers || {};
+        const sig = pe.digital_signature || {};
+        const contribs = d.feature_contributions || [];
+        const maxAbs = Math.max(...contribs.map(c => Math.abs(Number(c.contribution || 0))), 0.001);
+
+        root.innerHTML = `
+            <div class="kpi-grid">
+                <div class="kpi-card"><div class="kpi-val">${esc(d.verdict)}</div><div class="kpi-label">Classification Verdict</div><div class="kpi-meta">${esc(d.analysis_mode)} · ${esc(d.model_version)}</div></div>
+                <div class="kpi-card"><div class="kpi-val">${d.risk_score}/100</div><div class="kpi-label">Risk Score (${esc(d.risk_level)})</div><div class="kpi-meta">Confidence: ${d.confidence}% · Uncertainty: ${d.uncertainty_score ?? '—'}</div></div>
+                <div class="kpi-card"><div class="kpi-val" style="font-size:1.1rem;">${esc(d.threat_family)}</div><div class="kpi-label">Threat Family</div><div class="kpi-meta">${esc(d.file_type)} · ${fmtBytes(d.file_size)}</div></div>
+                <div class="kpi-card"><div class="kpi-val">${d.entropy}</div><div class="kpi-label">Overall Entropy</div><div class="kpi-meta">${d.sections_count} sections · ${d.imports_count} DLLs · ${d.api_calls} APIs</div></div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><div class="card-title">Cryptographic Fingerprint &amp; Explanation</div><span class="badge ${verdictBadge(d.verdict)}">${esc(d.risk_level)}</span></div>
+                <div class="card-body">
+                    <div class="mono" style="font-size:0.74rem;margin-bottom:8px;">SHA-256: ${esc(d.sha256)} ${d.md5 ? `| MD5: ${esc(d.md5)}` : ''}</div>
+                    <p style="font-size:0.82rem;color:var(--text);margin-bottom:10px;">${esc(d.explanation)}</p>
+                    ${d.calibrated_probabilities ? `<div class="mono" style="font-size:0.74rem;color:var(--accent-hi);margin-bottom:8px;">Calibrated Probabilities (${esc(d.calibrated_probabilities.calibration_method)}): ${esc(JSON.stringify(d.calibrated_probabilities.risk_classes))}</div>` : ''}
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div>
+                            <div class="field-label">Supporting Evidence</div>
+                            <ul style="padding-left:18px;font-size:0.76rem;color:var(--text2);">${(d.evidence || []).map(e => `<li>${esc(e)}</li>`).join('')}</ul>
+                        </div>
+                        <div>
+                            <div class="field-label">Limitations &amp; Uncertainty</div>
+                            <ul style="padding-left:18px;font-size:0.76rem;color:var(--amber);">${(d.limitations || []).map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header"><div class="card-title">Explainable AI — Feature Contributions</div></div>
+                    <div class="card-body">
+                        ${contribs.length ? contribs.map(c => {
+                            const mag = Math.min(100, (Math.abs(Number(c.contribution || 0)) / maxAbs) * 100);
+                            const color = c.direction === 'risk_increasing' ? 'var(--red)' : c.direction === 'risk_decreasing' ? 'var(--green)' : 'var(--accent)';
+                            return `<div class="bar-row">
+                                <div title="${esc(c.reason)}">${esc(c.label)} <span class="mono" style="color:var(--text3)">(${c.value})</span></div>
+                                <div class="bar-track"><div class="bar-fill" style="width:${mag}%;background:${color};"></div></div>
+                                <div class="mono" style="text-align:right;color:${color}">${Number(c.contribution) >= 0 ? '+' : ''}${c.contribution}</div>
+                            </div>`;
+                        }).join('') : '<div class="empty-state">No feature attributions recorded.</div>'}
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><div class="card-title">Section Entropy Distribution</div></div>
+                    <div class="card-body"><div style="height:220px;"><canvas id="sample-sec-entropy-chart"></canvas></div></div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header"><div class="card-title">PE Headers &amp; Digital Signature</div></div>
+                    <div class="card-body">
+                        ${d.is_pe && d.pe_valid ? `
+                            <div class="mono" style="font-size:0.75rem;display:flex;flex-direction:column;gap:4px;">
+                                <div>Machine: ${esc(hdr.machine)} | Subsystem: ${esc(hdr.subsystem)}</div>
+                                <div>Entry Point: ${esc(hdr.entry_point)} | ImageBase: ${esc(hdr.image_base)}</div>
+                                <div>Compile Time (UTC): ${esc(hdr.compile_time_utc || 'Unknown')}</div>
+                                <div>Digital Signature: <span class="badge ${sig.present ? 'green' : 'gray'}">${esc(sig.status || 'Not Present')}</span></div>
+                                <div>Resources: ${pe.resources_count || 0} | Exports: ${pe.exports_count || 0} | Overlay: ${pe.has_overlay ? fmtBytes(pe.overlay_size) : 'None'}</div>
+                            </div>
+                        ` : `<div class="empty-state">${d.is_pe ? esc(pe.pe_error || 'Malformed PE') : 'Non-PE artifact — PE headers unavailable.'}</div>`}
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><div class="card-title">MITRE ATT&amp;CK &amp; Suspicious API Categories</div></div>
+                    <div class="card-body">
+                        ${(d.mitre_techniques || []).length ? d.mitre_techniques.map(m => `
+                            <div style="margin-bottom:6px;font-size:0.76rem;">
+                                <span class="badge purple">${esc(m.id)}</span> <b>${esc(m.name)}</b> <span style="color:var(--text3)">(${esc(m.tactic)})</span>
+                                <div style="color:var(--text2);font-size:0.72rem;">${esc(m.evidence)}</div>
+                            </div>
+                        `).join('') : '<div class="empty-state">No MITRE ATT&amp;CK techniques mapped from static evidence.</div>'}
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header"><div class="card-title">PE Sections (${(pe.sections || []).length})</div></div>
+                    <div class="table-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Raw Size</th><th>Entropy</th><th>Permissions</th></tr></thead>
+                    <tbody>${(pe.sections || []).length ? pe.sections.map(s => `
+                        <tr>
+                            <td class="mono">${esc(s.name)}</td>
+                            <td class="mono">${fmtBytes(s.raw_size)}</td>
+                            <td class="mono" style="color:${s.is_high_entropy ? 'var(--red)' : 'var(--text)'}">${s.entropy}</td>
+                            <td class="mono">${esc((s.permissions || []).join(', '))} ${s.is_rwx ? '<span class="badge red">RWX</span>' : ''}</td>
+                        </tr>
+                    `).join('') : '<tr><td colspan="4" class="empty-state">No PE sections.</td></tr>'}</tbody></table></div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><div class="card-title">Imported DLLs &amp; Extracted Indicators (${(d.indicators || []).length})</div></div>
+                    <div class="card-body" style="max-height:260px;overflow:auto;">
+                        ${(pe.imports || []).map(imp => `<div style="margin-bottom:6px;font-size:0.75rem;"><b class="mono">${esc(imp.dll)}</b> (${imp.function_count}): <span class="mono" style="color:var(--text3)">${esc((imp.functions || []).slice(0, 8).join(', '))}</span></div>`).join('')}
+                        ${(d.indicators || []).slice(0, 25).map(i => `<div style="margin-top:4px;font-size:0.73rem;"><span class="badge blue">${esc(i.indicator_type)}</span> <span class="mono">${esc(i.value)}</span></div>`).join('')}
+                        ${(!(pe.imports || []).length && !(d.indicators || []).length) ? '<div class="empty-state">No imports or IOCs extracted.</div>' : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const secs = pe.sections || [];
+        const ctx = document.getElementById('sample-sec-entropy-chart');
+        if (sectionEntropyChart) sectionEntropyChart.destroy();
+        if (ctx && secs.length) {
+            sectionEntropyChart = new Chart(ctx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: secs.map(s => s.name),
+                    datasets: [{
+                        label: 'Section Entropy (0-8)',
+                        data: secs.map(s => s.entropy),
+                        backgroundColor: secs.map(s => s.entropy >= 7 ? 'rgba(239,68,68,0.75)' : 'rgba(14,165,233,0.7)'),
+                        borderRadius: 4,
+                    }],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { min: 0, max: 8, ticks: { color: '#9fb0cc' } }, x: { ticks: { color: '#9fb0cc' } } },
+                    plugins: { legend: { labels: { color: '#9fb0cc' } } },
+                },
+            });
+        }
+    } catch (err) {
+        root.innerHTML = `<div class="alert err">${esc(err.message)}</div>`;
+    }
+}
+
+async function exportSampleReport(fmt) {
+    if (!window.currentScanId) return;
+    const resp = await SentinelAPI.request(`/api/reports/${window.currentScanId}/${fmt}`);
+    if (fmt === 'json') {
+        triggerBlobDownload(new Blob([JSON.stringify(resp, null, 2)], { type: 'application/json' }), `sentinel_report_scan_${window.currentScanId}.json`);
     } else {
-        verdict = 'File is Clean'; cls = 'clean';
-        conf = Math.min(97, 72 + (30 - score) * .9);
-        threat = 'None';
+        triggerBlobDownload(await resp.blob(), `sentinel_report_scan_${window.currentScanId}.pdf`);
     }
-
-    const hash = await sha256(currentFileName + (Date.now() % 10000));
-    return {
-        verdict, cls, threat,
-        confidence: Math.round(conf),
-        risk_score: Math.round(score),
-        strategy: strat,
-        model_accuracy: accMap[strat],
-        entropy: en, api_calls: ap, imports_count: im, sections_count: sc,
-        file_size: sz, strings_count: st, sha256: hash,
-        // for backward compat:
-        conf: Math.round(conf), score: Math.round(score), strat, acc: accMap[strat],
-        en, ap, im, sc, sz, st, hash, vals
-    };
 }
 
-// ════════════════════════════════════════════
-//   RESULT RENDERING
-// ════════════════════════════════════════════
-async function renderResult(r, vals) {
-    // Normalize field names (backend vs local)
-    const cls = r.cls || (r.verdict && r.verdict.toLowerCase().includes('clean') ? 'clean' : r.verdict && r.verdict.toLowerCase().includes('suspicious') ? 'suspicious' : 'malware');
-    const conf = r.conf || r.confidence || 0;
-    const score = r.score || r.risk_score || 0;
-    const strat = r.strat || r.strategy || 'perclass';
-    const acc = r.acc || r.model_accuracy || 30.9;
-    const en = r.en || r.entropy || (vals && vals[1]) || 0;
-    const ap = r.ap || r.api_calls || (vals && vals[4]) || 0;
-    const im = r.im || r.imports_count || (vals && vals[2]) || 0;
-    const sc = r.sc || r.sections_count || (vals && vals[3]) || 0;
-    const sz = r.sz || r.file_size || (vals && vals[0]) || 0;
-    const st = r.st || r.strings_count || (vals && vals[5]) || 0;
-    const hash = r.hash || r.sha256 || '';
-    const threat = r.threat || r.threat_family || 'Unknown';
-    const verdict = r.verdict || 'Unknown';
-
-    const panel = document.getElementById('result-panel');
-    panel.className = 'result-panel show ' + cls;
-    document.getElementById('r-verdict').textContent = verdict;
-
-    const badgeCls = { clean: 'green', malware: 'red', suspicious: 'amber' };
-    const riskMap = { clean: 'None', suspicious: 'Medium', malware: 'Critical' };
-    const rb = document.getElementById('r-badge');
-    rb.className = 'badge ' + badgeCls[cls];
-    rb.textContent = cls === 'clean' ? '✓ SAFE' : cls === 'malware' ? '✗ THREAT DETECTED' : '⚠ REVIEW NEEDED';
-
-    // Gauge
-    const gColor = { clean: '#10B981', suspicious: '#F59E0B', malware: '#EF4444' }[cls];
-    const circumference = 201;
-    const offset = circumference - (score / 100) * circumference;
-    const gc = document.getElementById('gauge-circle');
-    gc.style.stroke = gColor;
-    setTimeout(() => { gc.style.strokeDashoffset = offset; }, 100);
-    document.getElementById('gauge-text').textContent = score;
-    document.getElementById('gauge-score-val').textContent = score + '/100';
-    document.getElementById('gauge-score-val').style.color = gColor;
-    document.getElementById('gauge-desc').textContent =
-        score < 30 ? 'Low Risk — Clean'
-            : score < 55 ? 'Medium Risk — Review'
-                : score < 75 ? 'High Risk — Suspicious'
-                    : 'Critical Risk — Malware';
-    document.getElementById('sha-val').textContent = hash;
-
-    // Meta
-    document.getElementById('r-meta').innerHTML = `
-    <div class="meta-cell"><div class="meta-key">Risk Level</div><div class="meta-val ${cls === 'clean' ? 'green' : cls === 'malware' ? 'red' : 'amber'}">${riskMap[cls]}</div></div>
-    <div class="meta-cell"><div class="meta-key">Threat Type</div><div class="meta-val">${threat}</div></div>
-    <div class="meta-cell"><div class="meta-key">Confidence</div><div class="meta-val">${conf}%</div></div>
-    <div class="meta-cell"><div class="meta-key">Strategy</div><div class="meta-val">${sLabel(strat)}</div></div>
-    <div class="meta-cell"><div class="meta-key">Model Accuracy</div><div class="meta-val">${acc}%</div></div>
-  `;
-
-    // Fingerprint
-    document.getElementById('r-fingerprint').innerHTML = `
-    <div class="fp-item"><div class="fp-key">File Name</div><div class="fp-val">${currentFileName}</div></div>
-    <div class="fp-item"><div class="fp-key">File Size</div><div class="fp-val">${fmtBytes(sz)}</div></div>
-    <div class="fp-item"><div class="fp-key">Entropy</div><div class="fp-val">${en}</div></div>
-    <div class="fp-item"><div class="fp-key">SHA256</div><div class="fp-val" style="font-size:.65rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;">${hash}</div></div>
-  `;
-
-    // XAI
-    const features = [
-        { label: 'Entropy', val: en, max: 8, weight: Math.round(en / 8 * 100) },
-        { label: 'API Calls', val: ap, max: 400, weight: Math.round(ap / 400 * 100) },
-        { label: 'Imports Count', val: im, max: 100, weight: Math.round(im / 100 * 100) },
-        { label: 'Sections Count', val: sc, max: 15, weight: Math.round(sc / 15 * 100) },
-        { label: 'File Size', val: sz, max: 5000000, weight: Math.round(Math.min(sz / 5000000, 1) * 100) },
-        { label: 'Strings Count', val: st, max: 500, weight: Math.round(st / 500 * 100) },
-    ];
-    const sorted = [...features].sort((a, b) => b.weight - a.weight);
-
-    document.getElementById('xai-bars').innerHTML = sorted.map(f => `
-    <div class="xai-row">
-      <div class="xai-label">${f.label}</div>
-      <div class="xai-bar-wrap"><div class="xai-bar ${cls === 'clean' ? 'neutral' : 'threat'}" style="width:0%" data-w="${f.weight}%"></div></div>
-      <div class="xai-pct">${f.weight}%</div>
-    </div>
-  `).join('');
-    setTimeout(() => {
-        document.querySelectorAll('.xai-bar').forEach(b => { b.style.width = b.dataset.w; });
-    }, 100);
-
-    // Explanation
-    const explanations = {
-        clean: `The file shows low-risk feature values across all dimensions. Entropy is within normal range (${en}), API calls are minimal (${ap}), and import patterns are consistent with benign software. The ${sLabel(strat)} strategy found no pattern match across 20 learned malware families.`,
-        suspicious: `Borderline characteristics detected. ${sorted[0].label === 'entropy' ? 'Elevated entropy (' + en + ') may indicate compression or light obfuscation' : sorted[0].label === 'api calls' ? 'API call count (' + ap + ') is above typical for clean files' : sorted[0].label + ' value is noteworthy'}. Dynamic analysis or sandboxing recommended before execution.`,
-        malware: `The feature profile strongly matches known malware patterns. Primary indicator: ${sorted[0].label} (value: ${sorted[0].val}). ${en > 7 ? 'High entropy (' + en + ') indicates packing or obfuscation. ' : ''}${ap > 200 ? 'Elevated API calls (' + ap + ') suggest system manipulation. ' : ''}These characteristics match ${threat} behavior patterns.`
-    };
-    const explanation = r.explanation || explanations[cls];
-    document.getElementById('xai-explanation').textContent = explanation;
-
-    // Radar chart
-    if (typeof initRadarChart === 'function') {
-        initRadarChart(en, ap, im, sc, sz, st, cls);
+async function submitSelectedToSandbox() {
+    if (!window.currentScanId) return;
+    try {
+        const res = await SentinelAPI.request('/api/sandbox/submit', {
+            method: 'POST',
+            body: JSON.stringify({ scan_id: window.currentScanId }),
+        });
+        alert(`Submitted to sandbox job ${res.external_job_id} (${res.status}).`);
+    } catch (err) {
+        alert(`Sandbox unavailable: ${err.message}`);
     }
-
-    // Behavior tree
-    renderBehaviorTree(cls, ap, en, im, sc, st);
-
-    // Similarity
-    renderSimilarity(cls, threat);
-
-    // Summary
-    document.getElementById('r-summary').textContent = explanation;
-    panel.scrollIntoView({ behavior: 'smooth' });
 }
 
-function renderBehaviorTree(cls, ap, en, im, sc, st) {
-    const behaviors = {
-        malware: `FILE: ${currentFileName}
- │
- ├─ 🔴 API Calls (${ap})
- │   ├─ ${ap > 250 ? 'CreateProcess' : 'OpenProcess'}
- │   ├─ ${ap > 200 ? 'VirtualAlloc' : 'ReadFile'}
- │   └─ ${en > 6.5 ? 'WriteProcessMemory' : 'RegOpenKeyEx'}
- │
- ├─ 🔴 Entropy: ${en} (${en > 7 ? 'Likely packed/encrypted' : 'Elevated — suspicious'})
- │
- ├─ 🔴 Imports (${im})
- │   ├─ ${im > 40 ? 'WinSock2.h (network activity)' : 'Kernel32.dll'}
- │   └─ ${im > 50 ? 'Crypt32.dll (encryption)' : 'User32.dll'}
- │
- └─ ⚠ Persistence Indicators
-     ├─ ${sc > 6 ? 'Abnormal section count (' + sc + ')' : 'Registry modification likely'}
-     └─ Possible C2 beacon behavior`,
-        suspicious: `FILE: ${currentFileName}
- │
- ├─ 🟡 API Calls (${ap}) — borderline
- │   └─ Some elevated system calls detected
- │
- ├─ 🟡 Entropy: ${en} — slightly elevated
- │
- └─ ✅ No strong persistence indicators`,
-        clean: `FILE: ${currentFileName}
- │
- ├─ ✅ API Calls (${ap}) — within normal range
- ├─ ✅ Entropy: ${en} — uncompressed/unobfuscated
- ├─ ✅ Imports (${im}) — standard libraries
- └─ ✅ No suspicious behavioral patterns detected`
-    };
-    document.getElementById('behavior-tree').innerHTML =
-        behaviors[cls].split('\n').map(l => `<div>${l}</div>`).join('');
+function askAssistantAboutSample() {
+    if (!window.currentScanId) return;
+    window.chatAttachedScanId = window.currentScanId;
+    document.getElementById('chat-context-label').textContent = `Attached: Scan #${window.currentScanId}`;
+    document.getElementById('chat-attach-btn').textContent = 'Detach Scan';
+    if (!document.getElementById('chat-window').classList.contains('open')) {
+        toggleChat();
+    }
 }
 
-function renderSimilarity(cls, threat) {
-    const allFamilies = FAMILIES.map(f => {
-        const score = cls === 'clean' ? Math.random() * 25 : cls === 'suspicious' ? 20 + Math.random() * 40 :
-            f.cat === 'Trojan' && (threat || '').includes('Trojan') ? 70 + Math.random() * 25 :
-                f.cat === 'Ransomware' && (threat || '').includes('Ransomware') ? 65 + Math.random() * 30 :
-                    30 + Math.random() * 45;
-        return { name: f.name, score: Math.round(score) };
-    }).sort((a, b) => b.score - a.score).slice(0, 5);
-
-    const barColor = cls === 'clean' ? '#10B981' : cls === 'suspicious' ? '#F59E0B' : '#EF4444';
-    document.getElementById('similarity-list').innerHTML = allFamilies.map((f, i) => `
-    <div class="sim-row">
-      <div class="sim-rank">${i + 1}</div>
-      <div class="sim-name">${f.name}</div>
-      <div class="sim-bar-wrap"><div class="sim-bar-fill" style="width:${f.score}%;background:${barColor}"></div></div>
-      <div class="sim-pct">${f.score}%</div>
-    </div>
-  `).join('');
-}
-
-function resetScan() {
-    ['f0', 'f1', 'f2', 'f3', 'f4', 'f5'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('result-panel').className = 'result-panel';
-    document.getElementById('scan-panel').classList.remove('show');
-    document.getElementById('scan-btn').disabled = false;
-    document.getElementById('upload-title').textContent = 'Drop file here or click to browse';
-    const dz = document.getElementById('drop-zone');
-    const fi = document.getElementById('file-inp');
-    dz.style.borderColor = '';
-    dz.style.background = '';
-    fi.value = '';
-    currentFileName = 'unknown.file';
-}
-
-// ════════════════════════════════════════════
-//   COMPARE STRATEGIES (Replay Lab)
-// ════════════════════════════════════════════
-function loadComparePreset(key) {
-    const p = PRESETS[key];
-    if (p) ['cf0', 'cf1', 'cf2', 'cf3', 'cf4', 'cf5'].forEach((id, i) => {
-        document.getElementById(id).value = p[i];
-    });
-}
-
-function runComparison() {
-    const vals = ['cf0', 'cf1', 'cf2', 'cf3', 'cf4', 'cf5'].map(id => parseFloat(document.getElementById(id).value));
-    if (vals.some(isNaN)) { alert('Please fill features or use a preset.'); return; }
-    const [sz, en, im, sc, ap, st] = vals;
-    let base = 0;
-    if (en > 7.2) base += 40; else if (en > 6.5) base += 28; else if (en > 5.5) base += 15;
-    if (ap > 300) base += 28; else if (ap > 180) base += 18; else if (ap > 100) base += 10;
-    if (im > 60) base += 18; else if (im > 35) base += 10;
-    if (sc > 8) base += 14; else if (sc > 5) base += 8;
-    if (st > 400) base -= 10;
-    if (en < 3.5) base -= 20;
-    base = Math.min(100, Math.max(0, base));
-
-    const methods = [
-        { name: 'No Replay', acc: 14.9, conf: Math.max(40, base * 0.7 + 10), color: 'var(--red)', key: 'noreplay' },
-        { name: 'GAN Unfiltered', acc: 24.9, conf: Math.min(90, base * 0.8 + 15), color: 'var(--amber)', key: 'unfiltered' },
-        { name: 'Per-Batch Logits', acc: 27.9, conf: Math.min(93, base * 0.85 + 18), color: 'var(--accent)', key: 'perbatch' },
-        { name: 'Per-Class Logits', acc: 30.9, conf: Math.min(98, base * 0.92 + 22), color: 'var(--green)', key: 'perclass' },
-    ];
-    const grid = document.getElementById('compare-grid');
-    grid.style.display = 'grid';
-    const verdict = base >= 55 ? 'Malware' : base >= 28 ? 'Suspicious' : 'Clean';
-    grid.innerHTML = methods.map((m, i) => `
-    <div class="compare-card ${i === 3 ? 'active' : ''}">
-      <div class="compare-method">${m.name}</div>
-      <div class="compare-verdict" style="color:${base >= 55 ? 'var(--red)' : base >= 28 ? 'var(--amber)' : 'var(--green)'}">${verdict}</div>
-      <div class="compare-conf" style="color:${m.color}">${Math.round(m.conf)}%</div>
-      <div class="compare-acc">Model acc: ${m.acc}%</div>
-      ${i === 3 ? '<div style="margin-top:6px;"><span class="badge green" style="font-size:.55rem;">★ BEST</span></div>' : ''}
-    </div>
-  `).join('');
-}
-
-// init on DOMContentLoaded
-document.addEventListener('DOMContentLoaded', initScanner);
+document.addEventListener('DOMContentLoaded', initScannerListeners);
