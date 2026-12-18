@@ -1,0 +1,48 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environments & secrets
+.env
+.env.local
+.env.*.local
+venv/
+.venv/
+env/
+
+# Databases & runtime storage
+database/*.db
+database/*.db-journal
+database/*.db-wal
+database/*.db-shm
+storage/
+uploads/
+quarantine/
+*.sqlite
+*.sqlite3
+
+# ML artifacts, checkpoints & generated caches
+artifacts/models/*.joblib
+artifacts/models/*.pt
+artifacts/models/*.pth
+artifacts/models/*.pkl
+artifacts/models/*.onnx
+artifacts/checkpoints/
+artifacts/datasets/*.csv
+artifacts/datasets/*.parquet
+!artifacts/.gitkeep
+
+# Test & lint caches
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
