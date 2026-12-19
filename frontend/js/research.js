@@ -7,12 +7,20 @@ async function runCLExperiment() {
     const btn = document.getElementById('cl-run-btn');
     const st = document.getElementById('cl-run-status');
     btn.disabled = true;
-    st.textContent = 'Running 5 continual-learning strategies...';
+    st.textContent = 'Running 6 continual-learning strategies (including TransferGAN)...';
     try {
         await SentinelAPI.request('/api/continual/run', {
             method: 'POST',
             body: JSON.stringify({
-                name: document.getElementById('cl-name').value.trim() || 'CL-GAN Benchmark',
+                name: document.getElementById('cl-name').value.trim() || 'CL-Transfer-GAN Benchmark',
+                strategies: [
+                    'noreplay',
+                    'standard_replay',
+                    'gan_unfiltered',
+                    'gan_perbatch',
+                    'gan_perclass',
+                    'transfer_gan_replay',
+                ],
                 num_classes: parseInt(document.getElementById('cl-classes').value, 10),
                 base_classes: parseInt(document.getElementById('cl-base').value, 10),
                 epochs_per_task: parseInt(document.getElementById('cl-epochs').value, 10),
@@ -47,6 +55,7 @@ async function loadContinualObservatory() {
             gan_unfiltered: '#f59e0b',
             gan_perbatch: '#0ea5e9',
             gan_perclass: '#10b981',
+            transfer_gan_replay: '#38bdf8',
         };
 
         root.innerHTML = `
@@ -133,20 +142,52 @@ async function loadContinualObservatory() {
 async function trainModel() {
     const btn = document.getElementById('ml-train-btn');
     const st = document.getElementById('ml-train-status');
+    const modelType = document.getElementById('ml-model-type')?.value || 'transfer_gan_mlp';
+    const transferMode = document.getElementById('ml-transfer-mode')?.value || 'fine_tune';
+    const calMethod = modelType === 'transfer_gan_mlp' ? 'temperature_scaling' : document.getElementById('ml-cal').value;
     btn.disabled = true;
-    st.textContent = 'Training & calibrating...';
+    st.textContent = modelType === 'transfer_gan_mlp'
+        ? 'Pretraining backbone, transferring head, training GAN memory & calibrating...'
+        : 'Training & calibrating RandomForest...';
     try {
         const res = await SentinelAPI.request('/api/ml/train', {
             method: 'POST',
             body: JSON.stringify({
+                model_type: modelType,
+                transfer_mode: transferMode,
                 version_tag: document.getElementById('ml-tag').value.trim() || null,
                 n_samples: parseInt(document.getElementById('ml-samples').value, 10),
-                calibration_method: document.getElementById('ml-cal').value,
+                calibration_method: calMethod,
                 seed: parseInt(document.getElementById('ml-seed').value, 10),
                 activate: true,
             }),
         });
-        st.textContent = `Trained & activated ${res.version} (acc: ${(res.evaluation.accuracy * 100).toFixed(2)}%)`;
+        const ganTag = res.gan_memory_enabled ? ' | GAN Memory ON' : '';
+        st.textContent = `Trained & activated ${res.version} (${res.model_type}${ganTag}, acc: ${(res.evaluation.accuracy * 100).toFixed(2)}%)`;
+        await loadModelLaboratory();
+        if (typeof refreshSystemHealth === 'function') refreshSystemHealth();
+    } catch (err) {
+        st.textContent = 'Error: ' + err.message;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function adaptTransferModel() {
+    const btn = document.getElementById('ml-adapt-btn');
+    const st = document.getElementById('ml-train-status');
+    btn.disabled = true;
+    st.textContent = 'Adapting active TransferGAN with GAN memory replay & L2-SP...';
+    try {
+        const res = await SentinelAPI.request('/api/ml/transfer/adapt', {
+            method: 'POST',
+            body: JSON.stringify({
+                transfer_mode: document.getElementById('ml-transfer-mode')?.value || 'fine_tune',
+                seed: parseInt(document.getElementById('ml-seed').value, 10) + 57,
+                activate: true,
+            }),
+        });
+        st.textContent = `Adapted ${res.version} from ${res.parent_version} (new acc: ${(res.evaluation.accuracy * 100).toFixed(2)}%, prior retention: ${(res.prior_memory_retention_acc * 100).toFixed(2)}%, replay: ${res.gan_replay_samples})`;
         await loadModelLaboratory();
         if (typeof refreshSystemHealth === 'function') refreshSystemHealth();
     } catch (err) {
@@ -172,11 +213,12 @@ async function loadModelLaboratory() {
         const models = mData.models || [];
         document.getElementById('ml-models-table').innerHTML = models.length ? `
             <table class="tbl">
-                <thead><tr><th>Version</th><th>Type</th><th>Dataset</th><th>Calibrated</th><th>Accuracy</th><th>Macro-F1</th><th>Status</th><th>Action</th></tr></thead>
+                <thead><tr><th>Version</th><th>Type</th><th>GAN Memory</th><th>Dataset</th><th>Calibrated</th><th>Accuracy</th><th>Macro-F1</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>${models.map(m => `
                     <tr>
                         <td class="mono">${esc(m.version)}</td>
                         <td>${esc(m.model_type)}</td>
+                        <td>${m.metadata?.gan_memory_enabled ? `<span class="badge blue">ON (${esc(m.metadata.transfer_mode || 'gan')})</span>` : '<span class="badge gray">—</span>'}</td>
                         <td class="mono">${esc(m.dataset_version)}</td>
                         <td>${m.is_calibrated ? `<span class="badge green">${esc(m.calibration_method)}</span>` : '<span class="badge gray">No</span>'}</td>
                         <td class="mono">${m.latest_evaluation ? (m.latest_evaluation.accuracy * 100).toFixed(2) + '%' : '—'}</td>

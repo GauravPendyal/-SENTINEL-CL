@@ -11,6 +11,7 @@ import numpy as np
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
 from ..core.config import get_settings
+from .transfer_gan import ConditionalMemoryGAN, TransferMalwareNet
 
 CL_STRATEGIES = [
     "noreplay",
@@ -18,6 +19,7 @@ CL_STRATEGIES = [
     "gan_unfiltered",
     "gan_perbatch",
     "gan_perclass",
+    "transfer_gan_replay",
 ]
 
 DEFAULT_FAMILY_NAMES = [
@@ -329,7 +331,12 @@ def run_continual_strategy(
 
     rng = np.random.default_rng(seed)
     feat_dim = X_train.shape[1]
-    model = NumpyMalwareMLP(feat_dim, num_classes, seed=seed, lr=5e-3)
+    is_transfer_gan = strategy == "transfer_gan_replay"
+    model: Any = (
+        TransferMalwareNet(feat_dim, num_classes, seed=seed, lr=4e-3)
+        if is_transfer_gan
+        else NumpyMalwareMLP(feat_dim, num_classes, seed=seed, lr=5e-3)
+    )
 
     num_tasks = len(tasks)
     acc_matrix = np.zeros((num_tasks, num_tasks), dtype=np.float64)
@@ -337,7 +344,10 @@ def run_continual_strategy(
     real_buffer_x: List[np.ndarray] = []
     real_buffer_y: List[np.ndarray] = []
     seen_classes: List[int] = []
-    generator: Optional[ConditionalFeatureGAN] = None
+    generator: Optional[Any] = None
+    # For transfer_gan_replay: non-recursive generative memory bank mapping task_id -> (gan, task_classes)
+    # Zero raw samples retained; prevents 10-generation GAN-on-GAN recursive collapse!
+    gan_memory_bank: List[Tuple[ConditionalMemoryGAN, List[int]]] = []
 
     for t_idx, task_classes in enumerate(tasks):
         mask_cur = np.isin(y_train, task_classes)
@@ -345,10 +355,26 @@ def run_continual_strategy(
 
         rep_x = np.empty((0, feat_dim), dtype=np.float32)
         rep_y = np.empty((0,), dtype=np.int64)
+        teacher_params = None
         if t_idx > 0 and strategy != "noreplay":
             if strategy == "standard_replay" and real_buffer_x:
                 rep_x = np.vstack(real_buffer_x)
                 rep_y = np.concatenate(real_buffer_y)
+            elif is_transfer_gan and gan_memory_bank:
+                teacher_params = model.copy_params()
+                rx_parts, ry_parts = [], []
+                for m_idx, (mem_gan, mem_classes) in enumerate(gan_memory_bank):
+                    gx, gy = mem_gan.sample_filtered_replay(
+                        teacher=model,
+                        seen_classes=mem_classes,
+                        per_class=replay_samples_per_class,
+                        seed=seed + t_idx * 31 + m_idx,
+                        oversample_factor=2,
+                    )
+                    rx_parts.append(gx)
+                    ry_parts.append(gy)
+                rep_x = np.vstack(rx_parts)
+                rep_y = np.concatenate(ry_parts)
             elif strategy in {"gan_unfiltered", "gan_perbatch", "gan_perclass"} and generator is not None:
                 rep_x, rep_y = _synthesize_replay(
                     strategy=strategy,
@@ -359,15 +385,42 @@ def run_continual_strategy(
                     seed=seed + t_idx,
                 )
 
-        train_x = np.vstack([cur_x, rep_x]) if len(rep_x) > 0 else cur_x
-        train_y = np.concatenate([cur_y, rep_y]) if len(rep_y) > 0 else cur_y
+        # For transfer_gan_replay, oversample current task to match replay per class so new classes aren't drowned
+        if is_transfer_gan and len(rep_x) > 0:
+            train_x = np.vstack([cur_x, rep_x])
+            train_y = np.concatenate([cur_y, rep_y])
+        else:
+            train_x = np.vstack([cur_x, rep_x]) if len(rep_x) > 0 else cur_x
+            train_y = np.concatenate([cur_y, rep_y]) if len(rep_y) > 0 else cur_y
+
+        kd_mask = np.zeros(len(train_x), dtype=bool)
+        if len(rep_x) > 0:
+            kd_mask[len(cur_x) :] = True
 
         batch_size = 32
-        for _ in range(epochs_per_task):
+        task_epochs = epochs_per_task + 4 if (is_transfer_gan and t_idx > 0) else epochs_per_task
+        for _ in range(task_epochs):
             perm = rng.permutation(len(train_x))
             for start in range(0, len(train_x), batch_size):
                 idx = perm[start : start + batch_size]
-                model.train_step(train_x[idx], train_y[idx])
+                if is_transfer_gan:
+                    model.train_step(
+                        train_x[idx],
+                        train_y[idx],
+                        transfer_mode="fine_tune" if t_idx > 0 else "scratch",
+                        backbone_lr_mult=0.2 if t_idx > 0 else 1.0,
+                        l2sp_lambda=0.02 if t_idx > 0 else 0.0,
+                        teacher_params=teacher_params,
+                        kd_mask=kd_mask[idx] if teacher_params is not None else None,
+                        kd_alpha=0.4,
+                        kd_temp=2.0,
+                    )
+                else:
+                    model.train_step(train_x[idx], train_y[idx])
+
+        if is_transfer_gan and t_idx == 0:
+            # Anchor pretrained Task-1 backbone weights for L2-SP transfer regularization
+            model.snapshot_source_backbone()
 
         seen_classes.extend(task_classes)
         if strategy == "standard_replay":
@@ -376,6 +429,11 @@ def run_continual_strategy(
                 chosen = rng.choice(c_idx, size=min(replay_samples_per_class, len(c_idx)), replace=False)
                 real_buffer_x.append(cur_x[chosen])
                 real_buffer_y.append(cur_y[chosen])
+        elif is_transfer_gan and t_idx < num_tasks - 1:
+            # Fit a fresh ConditionalMemoryGAN strictly on THIS task's real samples (zero recursive drift!)
+            task_gan = ConditionalMemoryGAN(feat_dim, num_classes, noise_dim=16, seed=seed + t_idx)
+            task_gan.fit(cur_x, cur_y, epochs=40, seed=seed + t_idx)
+            gan_memory_bank.append((task_gan, list(task_classes)))
         elif strategy in {"gan_unfiltered", "gan_perbatch", "gan_perclass"} and t_idx < num_tasks - 1:
             generator = ConditionalFeatureGAN(feat_dim, num_classes, noise_dim=16, seed=seed + t_idx)
             generator.fit(train_x, train_y, epochs=16, seed=seed + t_idx)

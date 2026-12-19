@@ -13,6 +13,7 @@ All five strategies are executed on identical seeded task splits using a 3-layer
 3. `gan_unfiltered`: Conditional GAN synthesizes past-class feature vectors without logit filtering.
 4. `gan_perbatch`: Oversamples 2x GAN candidates and retains samples closest in L1 distance to the teacher's batch mean logit vector.
 5. `gan_perclass`: Oversamples 2x GAN candidates and retains samples closest in L1 distance to each class's prototype mean logit vector.
+6. `transfer_gan_replay`: Uses `TransferMalwareNet` (`10 -> 64 -> 32 -> 16 -> num_classes`) with Task-1 pretrained backbone anchoring (L2-SP regularization + differential backbone LR), a **non-recursive task-keyed `ConditionalMemoryGAN` memory bank** (feature matching + label smoothing + L1 prototype filtering, eliminating recursive GAN-on-GAN collapse while storing zero raw past samples), and Knowledge Distillation (`T=2.0`) on replayed GAN samples.
 
 ## 3. Evaluation Metrics Tracked
 

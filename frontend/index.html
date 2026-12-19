@@ -386,12 +386,12 @@
                         <div><label class="field-label">Random Seed</label><input id="cl-seed" class="input" type="number" min="0" value="42"></div>
                     </div>
                     <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
-                        <button class="btn btn-primary btn-sm" id="cl-run-btn" onclick="runCLExperiment()">Run All 5 Replay Strategies</button>
+                        <button class="btn btn-primary btn-sm" id="cl-run-btn" onclick="runCLExperiment()">Run All 6 Replay Strategies</button>
                         <span id="cl-run-status" class="mono" style="font-size:0.74rem;color:var(--text3);"></span>
                     </div>
                 </div>
             </div>
-            <div id="cl-observatory-content"><div class="card"><div class="card-body"><div class="empty-state">No stored continual learning experiments yet. Click "Run All 5 Replay Strategies" to generate real experimental results.</div></div></div></div>
+            <div id="cl-observatory-content"><div class="card"><div class="card-body"><div class="empty-state">No stored continual learning experiments yet. Click "Run All 6 Replay Strategies" to generate real experimental results including Transfer Learning + GAN Replay.</div></div></div></div>
         </section>
 
         <!-- 8. MODEL LABORATORY -->
@@ -399,20 +399,33 @@
             <div class="page-header">
                 <div>
                     <h1>Model Laboratory</h1>
-                    <p>Train calibrated classification artifacts, inspect evaluation metrics (ROC-AUC, PR-AUC, ECE, Brier, Confusion Matrix), and activate models.</p>
+                    <p>Train Transfer Learning + GAN Memory models or Calibrated Random Forests, adapt incrementally via GAN replay, and inspect evaluation metrics.</p>
                 </div>
             </div>
             <div class="card">
                 <div class="card-header"><div class="card-title">Train &amp; Calibrate Classification Model</div></div>
                 <div class="card-body">
                     <div class="form-grid">
+                        <div><label class="field-label">Model Architecture</label>
+                            <select id="ml-model-type" class="select">
+                                <option value="transfer_gan_mlp" selected>Transfer Learning + GAN Memory (Temp. Scaling + IG XAI)</option>
+                                <option value="calibrated_rf">Calibrated Random Forest (SHAP TreeExplainer)</option>
+                            </select>
+                        </div>
+                        <div><label class="field-label">Transfer Mode (TransferGAN)</label>
+                            <select id="ml-transfer-mode" class="select">
+                                <option value="fine_tune" selected>Fine-Tune (L2-SP Anchored)</option>
+                                <option value="frozen_backbone">Frozen Backbone (Head Only)</option>
+                            </select>
+                        </div>
                         <div><label class="field-label">Version Tag (optional)</label><input id="ml-tag" class="input" placeholder="auto-generated"></div>
                         <div><label class="field-label">Dataset Samples</label><input id="ml-samples" class="input" type="number" min="300" max="20000" value="1800"></div>
-                        <div><label class="field-label">Calibration</label><select id="ml-cal" class="select"><option value="sigmoid">Platt Sigmoid</option><option value="isotonic">Isotonic</option></select></div>
+                        <div><label class="field-label">Calibration (RF only)</label><select id="ml-cal" class="select"><option value="sigmoid">Platt Sigmoid</option><option value="isotonic">Isotonic</option></select></div>
                         <div><label class="field-label">Seed</label><input id="ml-seed" class="input" type="number" min="0" value="42"></div>
                     </div>
-                    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
+                    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                         <button class="btn btn-primary btn-sm" id="ml-train-btn" onclick="trainModel()">Train, Evaluate &amp; Activate</button>
+                        <button class="btn btn-sm" id="ml-adapt-btn" onclick="adaptTransferModel()">Adapt Active TransferGAN (GAN Memory Replay)</button>
                         <span id="ml-train-status" class="mono" style="font-size:0.74rem;color:var(--text3);"></span>
                     </div>
                 </div>

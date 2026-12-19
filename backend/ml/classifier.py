@@ -14,6 +14,7 @@ from ..core.exceptions import SentinelError
 from ..core.logging import get_logger
 from .explainability import compute_shap_contributions
 from .features import FEATURE_NAMES, FEATURE_SCHEMA_VERSION, features_to_array
+from .transfer_gan import TransferGANClassifierWrapper, compute_integrated_gradients
 
 logger = get_logger("sentinel.ml.classifier")
 
@@ -143,8 +144,17 @@ class ModelRegistry:
             else:
                 threat_family = UNKNOWN_FAMILY
 
-        # Real SHAP attribution on the companion tree estimator (note: raw unscaled features for tree readability)
-        if model.shap_tree_estimator is not None:
+        # Explainability: SHAP TreeExplainer for tree models, Integrated Gradients for TransferGAN neural net
+        if isinstance(model.risk_model, TransferGANClassifierWrapper) and model.scaler is not None:
+            ig_out = compute_integrated_gradients(
+                model.risk_model.net,
+                model.scaler,
+                features,
+                target_class_index=min(top_idx, len(model.risk_classes) - 1),
+            )
+            contributions = ig_out["contributions"]
+            xai_method = ig_out["method"]
+        elif model.shap_tree_estimator is not None:
             shap_out = compute_shap_contributions(
                 model.shap_tree_estimator,
                 x_raw,
@@ -158,8 +168,9 @@ class ModelRegistry:
             xai_method = "unavailable"
 
         top_feats = contributions[:3]
+        xai_label = "IG" if xai_method == "integrated_gradients" else "SHAP"
         evidence = [
-            f"{c['label']} = {c['value']:.2f} ({c['direction']}, SHAP {c['contribution']:+.4f})"
+            f"{c['label']} = {c['value']:.2f} ({c['direction']}, {xai_label} {c['contribution']:+.4f})"
             for c in top_feats
         ]
         if pe_meta and pe_meta.get("suspicious_api_total", 0) > 0:

@@ -18,12 +18,18 @@ All features are validated for finiteness and domain bounds (`backend/ml/feature
 ## 2. Mode A vs. Mode B Separation
 
 - **Mode A (`heuristic`)**: Implemented in `backend/ml/heuristic.py`. Deterministic rule points without randomness. Explicitly marks `calibrated_probabilities: null` and states rule-based limitations.
-- **Mode B (`ml_inference`)**: Implemented in `backend/ml/classifier.py`. Requires a validated `.joblib` artifact registered in `model_versions` with matching `feature_schema_version` and SHA-256 checksum. Uses `CalibratedClassifierCV` (Platt sigmoid or isotonic) for `benign`, `suspicious`, `malware`, plus a calibrated family classifier.
+- **Mode B (`ml_inference`)**: Implemented in `backend/ml/classifier.py`, supporting two validated `.joblib` model architectures:
+  1. **`TransferGANClassifier` (Default)**: Implemented in `backend/ml/transfer_gan.py` (pure NumPy Adam + Backprop). Pretrains a source backbone (`10 -> 64 -> 32`) on binary benign-vs-threat representations, transfers to both risk and threat-family heads (`frozen_backbone` or differential-LR `fine_tune` with L2-SP anchoring), attaches a `ConditionalMemoryGAN` memory keeper (label smoothing + feature matching + L1 prototype filtering) for incremental adaptation without storing raw samples, calibrates via post-hoc **Temperature Scaling**, and explains via signed **Integrated Gradients**.
+  2. **`CalibratedRandomForest`**: Uses `CalibratedClassifierCV(RandomForestClassifier)` (Platt sigmoid or isotonic) with `shap.TreeExplainer` attributions.
 
 ## 3. Uncertainty & Explainability
 
 - **Unknown / Unclassified Gate**: When top risk probability `< 0.45` or margin between top two classes `< 0.08`, verdict becomes `Unknown / Unclassified`. When family classifier top probability `< 0.45`, family becomes `Unknown / Unclassified`.
-- **SHAP Integration (`backend/ml/explainability.py`)**: Uses `shap.TreeExplainer` on the companion `RandomForestClassifier` to report signed per-feature attributions (`risk_increasing` vs `risk_decreasing`).
+- **XAI Integration**: Uses signed **Integrated Gradients** for `TransferGANClassifier` and `shap.TreeExplainer` (`backend/ml/explainability.py`) for `CalibratedRandomForest`.
+
+## 4. Incremental Adaptation (`POST /api/ml/transfer/adapt`)
+
+Takes an active `TransferGANClassifier` artifact, generates past-class memory strictly from its internal `ConditionalMemoryGAN` (zero raw historical samples retained), mixes new target-domain samples, fine-tunes with L2-SP anchoring + Knowledge Distillation (`T=2.0`), updates the GAN memory bank, recalibrates temperature, and logs `prior_memory_retention_acc` alongside new-domain evaluation metrics.
 
 ## 4. Evaluation Metrics (`backend/ml/evaluation.py`)
 

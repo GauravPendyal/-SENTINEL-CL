@@ -79,17 +79,37 @@ class ScanListItem(BaseModel):
 # -- ML & Continual Learning --------------------------------------------------
 
 class TrainModelRequest(BaseModel):
+    model_type: str = Field(default="transfer_gan_mlp", pattern="^(calibrated_rf|transfer_gan_mlp)$")
+    transfer_mode: str = Field(default="fine_tune", pattern="^(fine_tune|frozen_backbone)$")
     seed: int = Field(default=42, ge=0, le=1_000_000)
     n_samples: int = Field(default=1800, ge=300, le=20000)
-    calibration_method: str = Field(default="sigmoid", pattern="^(sigmoid|isotonic)$")
+    calibration_method: str = Field(default="sigmoid", pattern="^(sigmoid|isotonic|temperature_scaling)$")
+    version_tag: Optional[str] = Field(default=None, max_length=64)
+    activate: bool = True
+
+
+class TransferAdaptRequest(BaseModel):
+    base_version: Optional[str] = Field(default=None, max_length=64)
+    transfer_mode: str = Field(default="fine_tune", pattern="^(fine_tune|frozen_backbone)$")
+    new_samples: int = Field(default=600, ge=150, le=5000)
+    replay_per_class: int = Field(default=80, ge=20, le=400)
+    epochs: int = Field(default=18, ge=4, le=80)
+    seed: int = Field(default=99, ge=0, le=1_000_000)
     version_tag: Optional[str] = Field(default=None, max_length=64)
     activate: bool = True
 
 
 class ContinualRunRequest(BaseModel):
-    name: str = Field(default="CL-GAN Benchmark", min_length=2, max_length=120)
+    name: str = Field(default="CL-Transfer-GAN Benchmark", min_length=2, max_length=120)
     strategies: List[str] = Field(
-        default=["noreplay", "standard_replay", "gan_unfiltered", "gan_perbatch", "gan_perclass"]
+        default=[
+            "noreplay",
+            "standard_replay",
+            "gan_unfiltered",
+            "gan_perbatch",
+            "gan_perclass",
+            "transfer_gan_replay",
+        ]
     )
     num_classes: int = Field(default=20, ge=4, le=20)
     base_classes: int = Field(default=10, ge=2, le=15)

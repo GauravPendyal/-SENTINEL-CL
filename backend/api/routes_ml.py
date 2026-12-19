@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 
 from ..core.database import get_db
 from ..ml.classifier import model_registry
-from ..ml.training import train_and_evaluate_model
+from ..ml.training import adapt_transfer_gan_model, train_and_evaluate_model, train_transfer_gan_model
 from ..models import EvaluationRun, ModelVersion, User
-from ..schemas import TrainModelRequest
+from ..schemas import TrainModelRequest, TransferAdaptRequest
 from ..security.auth import UserRole
 from .deps import client_ip_from, get_current_user, record_audit_log, require_role
 
@@ -79,12 +79,21 @@ def train_model_endpoint(
     user: Optional[User] = Depends(require_role(UserRole.ANALYST)),
 ):
     """Train, calibrate, evaluate, and persist a new reproducible ML model artifact."""
-    res = train_and_evaluate_model(
-        seed=req.seed,
-        n_samples=req.n_samples,
-        version_tag=req.version_tag,
-        calibration_method=req.calibration_method,
-    )
+    if req.model_type == "transfer_gan_mlp":
+        res = train_transfer_gan_model(
+            seed=req.seed,
+            n_samples=req.n_samples,
+            version_tag=req.version_tag,
+            transfer_mode=req.transfer_mode,
+        )
+    else:
+        rf_cal = "isotonic" if req.calibration_method == "isotonic" else "sigmoid"
+        res = train_and_evaluate_model(
+            seed=req.seed,
+            n_samples=req.n_samples,
+            version_tag=req.version_tag,
+            calibration_method=rf_cal,
+        )
 
     if req.activate:
         db.query(ModelVersion).update({ModelVersion.is_active: False})
@@ -98,7 +107,7 @@ def train_model_endpoint(
         classes_json=json.dumps(res["risk_classes"]),
         is_active=req.activate,
         is_calibrated=True,
-        calibration_method=req.calibration_method,
+        calibration_method=res["calibration_method"],
         dataset_version=res["dataset_version"],
         training_seed=req.seed,
         metadata_json=json.dumps(meta),
@@ -141,14 +150,131 @@ def train_model_endpoint(
         resource_type="model_version",
         resource_id=mv.version,
         ip_address=client_ip_from(request),
-        details={"accuracy": ev["accuracy"], "activated": req.activate},
+        details={"model_type": mv.model_type, "accuracy": ev["accuracy"], "activated": req.activate},
     )
 
     return {
         "version": mv.version,
+        "model_type": mv.model_type,
         "is_active": mv.is_active,
+        "calibration_method": mv.calibration_method,
         "dataset_version": mv.dataset_version,
         "training_seed": mv.training_seed,
+        "gan_memory_enabled": bool(meta.get("gan_memory_enabled", False)),
+        "transfer_mode": meta.get("transfer_mode"),
+        "evaluation": ev,
+    }
+
+
+@router.post("/transfer/adapt")
+def adapt_transfer_model_endpoint(
+    req: TransferAdaptRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(require_role(UserRole.ANALYST)),
+):
+    """Incrementally adapt a TransferGAN model using its internal GAN memory for prior classes."""
+    base_mv = None
+    if req.base_version:
+        base_mv = db.query(ModelVersion).filter(ModelVersion.version == req.base_version).first()
+    else:
+        base_mv = (
+            db.query(ModelVersion)
+            .filter(ModelVersion.model_type == "TransferGANClassifier", ModelVersion.is_active == True)  # noqa: E712
+            .first()
+            or db.query(ModelVersion)
+            .filter(ModelVersion.model_type == "TransferGANClassifier")
+            .order_by(ModelVersion.created_at.desc())
+            .first()
+        )
+    if not base_mv:
+        raise HTTPException(
+            status_code=404,
+            detail="No TransferGANClassifier base model found. Train one via POST /api/ml/train (model_type='transfer_gan_mlp') first.",
+        )
+
+    try:
+        res = adapt_transfer_gan_model(
+            base_artifact_path=Path(base_mv.artifact_path),
+            transfer_mode=req.transfer_mode,
+            new_samples=req.new_samples,
+            replay_per_class=req.replay_per_class,
+            epochs=req.epochs,
+            seed=req.seed,
+            version_tag=req.version_tag,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    if req.activate:
+        db.query(ModelVersion).update({ModelVersion.is_active: False})
+
+    meta = {**res["metadata"], "artifact_sha256": res["artifact_sha256"], "family_classes": res["family_classes"]}
+    mv = ModelVersion(
+        version=res["version"],
+        model_type=res["model_type"],
+        analysis_mode="ml_inference",
+        artifact_path=res["artifact_path"],
+        classes_json=json.dumps(res["risk_classes"]),
+        is_active=req.activate,
+        is_calibrated=True,
+        calibration_method=res["calibration_method"],
+        dataset_version=res["dataset_version"],
+        training_seed=req.seed,
+        metadata_json=json.dumps(meta),
+    )
+    db.add(mv)
+    db.flush()
+
+    ev = res["evaluation"]
+    eval_row = EvaluationRun(
+        model_version_id=mv.id,
+        model_version=mv.version,
+        dataset_version=res["dataset_version"],
+        run_type="transfer_adaptation",
+        accuracy=ev["accuracy"],
+        precision_macro=ev["precision_macro"],
+        recall_macro=ev["recall_macro"],
+        f1_macro=ev["f1_macro"],
+        f1_weighted=ev["f1_weighted"],
+        roc_auc=ev["roc_auc"],
+        pr_auc=ev["pr_auc"],
+        brier_score=ev["brier_score"],
+        ece=ev["ece"],
+        fpr=ev["fpr"],
+        fnr=ev["fnr"],
+        per_class_json=json.dumps(ev["per_class"]),
+        confusion_matrix_json=json.dumps(ev["confusion_matrix"]),
+        sample_count=ev["sample_count"],
+    )
+    db.add(eval_row)
+    db.commit()
+    db.refresh(mv)
+
+    if req.activate:
+        model_registry.load_artifact(mv.version, Path(mv.artifact_path), expected_sha256=res["artifact_sha256"])
+
+    record_audit_log(
+        db,
+        "ml_transfer_adapt",
+        user=user,
+        resource_type="model_version",
+        resource_id=mv.version,
+        ip_address=client_ip_from(request),
+        details={
+            "parent_version": res["parent_version"],
+            "prior_memory_retention_acc": res["prior_memory_retention_acc"],
+            "gan_replay_samples": res["gan_replay_samples"],
+        },
+    )
+
+    return {
+        "version": mv.version,
+        "parent_version": res["parent_version"],
+        "is_active": mv.is_active,
+        "transfer_mode": req.transfer_mode,
+        "gan_replay_samples": res["gan_replay_samples"],
+        "prior_memory_retention_acc": res["prior_memory_retention_acc"],
         "evaluation": ev,
     }
 

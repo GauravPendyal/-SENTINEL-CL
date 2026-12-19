@@ -19,6 +19,7 @@ from .all_schemas import (
     TILookupRequest,
     TokenResponse,
     TrainModelRequest,
+    TransferAdaptRequest,
     UserResponse,
 )
 
@@ -41,5 +42,6 @@ __all__ = [
     "TILookupRequest",
     "TokenResponse",
     "TrainModelRequest",
+    "TransferAdaptRequest",
     "UserResponse",
 ]

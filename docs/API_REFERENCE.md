@@ -32,7 +32,8 @@ When `AUTH_REQUIRED=true` (default), protected endpoints require `Authorization:
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
 | `GET` | `/api/ml/models` | Viewer+ | Registered model versions and latest evaluation summaries |
-| `POST` | `/api/ml/train` | Analyst+ | Train, calibrate, evaluate, and optionally activate a model |
+| `POST` | `/api/ml/train` | Analyst+ | Train, calibrate & optionally activate `transfer_gan_mlp` or `calibrated_rf` |
+| `POST` | `/api/ml/transfer/adapt` | Analyst+ | Incrementally adapt a `TransferGANClassifier` using internal GAN memory replay + L2-SP + KD |
 | `POST` | `/api/ml/models/{version}/activate` | Analyst+ | Validate SHA-256 and load model artifact into `ModelRegistry` |
 | `GET` | `/api/ml/evaluations` | Viewer+ | Stored evaluation runs with confusion matrices & calibration metrics |
 | `GET` | `/api/continual/experiments` | Viewer+ | List stored continual-learning & GAN replay experiments |
